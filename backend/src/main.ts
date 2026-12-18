@@ -9,6 +9,8 @@ import { MpesaPaymentProvider } from "./infrastructure/adapters/mpesa";
 import { loadConfig } from "./infrastructure/config";
 import { startDispatchWorker } from "./infrastructure/dispatchWorker";
 import { PrismaDemoData } from "./infrastructure/prisma/demoData";
+import { seedDatabase } from "./infrastructure/prisma/seedData";
+import { seedIfEmpty } from "./infrastructure/prisma/seedOnEmpty";
 import { PrismaUnitOfWork } from "./infrastructure/prisma/repositories";
 import { CryptoIdGenerator, InMemoryEventBus, JwtTokenService, SystemClock } from "./infrastructure/services";
 import { buildApp } from "./interface/http/app";
@@ -26,6 +28,13 @@ async function main() {
   }
 
   const prisma = new PrismaClient();
+
+  if (config.SEED_ON_EMPTY) {
+    if (!config.DEMO_MODE) {
+      console.warn("SEED_ON_EMPTY is on while DEMO_MODE is off: the seeded accounts (including an admin with a known phone number) can only be logged into through real SMS codes, which this prototype does not send.");
+    }
+    await seedIfEmpty(prisma, () => seedDatabase(prisma, () => undefined), { info: (m) => console.log(m) });
+  }
   const events = new InMemoryEventBus();
   const tokens = new JwtTokenService(config.JWT_SECRET);
 

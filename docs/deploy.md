@@ -1,5 +1,7 @@
 # Deploying Dazu Errands (Docker host, e.g. MKON Cloud)
 
+> Using MKON? Start with [mkon.md](mkon.md): ready-to-paste settings. This page is the longer explanation.
+
 Three services: **PostgreSQL**, the **backend** API, and the **frontend** website. The frontend talks to the backend from the user's phone, so both need public **HTTPS** addresses.
 
 > **Status of this guide.** The backend build, the production install, `prisma migrate deploy`, the seed script and the frontend standalone build were all run and checked **locally without Docker** (clean install, same commands as the Dockerfiles). The `docker build` commands themselves were **not run, because Docker was not installed on the machine this was written on.** If a build fails on the host, the Dockerfile is the first place to look; both are short and commented.
@@ -32,6 +34,7 @@ If MKON gives you a managed Postgres, you only need its connection string for th
 | `JWT_SECRET` | **yes** | | At least 16 characters; use a long random string (`openssl rand -hex 32`). Changing it signs everyone out. |
 | `FRONTEND_URL` | **yes** | `http://localhost:3000` | The website's address, e.g. `https://dazu.example.com`. Only this origin may call the API (CORS). Several, comma separated. |
 | `DEMO_MODE` | no | `false` | `true` for testers: login codes are returned by the API and shown on screen, mock M-Pesa waits for the demo panel, and the admin gets a "reset demo data" button. A loud warning is logged at startup. **Never enable with real users.** |
+| `SEED_ON_EMPTY` | no | `false` | `true` seeds the demo accounts at startup **only if the database has no users**; never changes existing data. Replaces step 5 on a fresh database. |
 | `UPLOAD_DIR` | no | `/data/uploads` in the image | Where photos and documents are stored. **Ephemeral unless you mount a persistent volume on this path.** |
 | `PAYMENT_PROVIDER` | no | `mock` | `mock` (default) moves no money. `daraja` is a **sandbox-only skeleton** (see below). `mpesa` is an empty stub. |
 | `DARAJA_ENV` | no | `sandbox` | Only with `PAYMENT_PROVIDER=daraja`. |

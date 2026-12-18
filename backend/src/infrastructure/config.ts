@@ -10,6 +10,11 @@ const ConfigSchema = z.object({
   FRONTEND_URL: z.string().default("http://localhost:3000"),
   /** DEMO_MODE=true: OTP codes come back in the API response and demo tools are enabled. For testers only. */
   DEMO_MODE: z.stringbool().default(false),
+  /**
+   * SEED_ON_EMPTY=true: on startup, create the demo accounts if (and only if) the users table is empty.
+   * Meant for a brand new test database. It never overwrites existing data.
+   */
+  SEED_ON_EMPTY: z.stringbool().default(false),
   /** Where uploaded photos and documents are stored. Ephemeral on containers unless you mount a volume. */
   UPLOAD_DIR: z.string().default("./uploads"),
   PAYMENT_PROVIDER: z.enum(["mock", "mpesa", "daraja"]).default("mock"),
