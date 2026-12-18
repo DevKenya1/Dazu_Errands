@@ -20,12 +20,14 @@ export interface HttpDeps {
   checkDatabase?: RouteContext["checkDatabase"];
   corsOrigins?: string[];
   version?: string;
+  demoMode?: boolean;
   logger?: boolean;
 }
 
 /** Builds the Fastify app. Thin on purpose: parse input, call a use case, shape the output. */
 export async function buildApp(deps: HttpDeps) {
-  const app = Fastify({ logger: deps.logger ?? false });
+  // trustProxy: the API sits behind the host's HTTPS proxy, so use X-Forwarded-* for client IP and protocol
+  const app = Fastify({ logger: deps.logger ?? false, trustProxy: true });
   const corsOrigins = deps.corsOrigins ?? ["http://localhost:3000"];
 
   app.setValidatorCompiler(validatorCompiler);
@@ -59,6 +61,7 @@ export async function buildApp(deps: HttpDeps) {
     checkDatabase: deps.checkDatabase ?? (async () => "not_checked"),
     corsOrigins,
     version: deps.version ?? "0.2.0",
+    demoMode: deps.demoMode ?? false,
   };
 
   await app.register(

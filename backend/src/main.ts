@@ -16,6 +16,10 @@ import { buildApp } from "./interface/http/app";
 async function main() {
   if (existsSync(".env")) process.loadEnvFile(".env");
   const config = loadConfig();
+  if (config.DEMO_MODE) {
+    const bar = "!".repeat(78);
+    console.warn(`\n${bar}\n!! DEMO_MODE IS ON: login codes are returned by the API and shown on screen,\n!! and the admin "reset demo data" button works. Never use this with real users.\n${bar}\n`);
+  }
 
   const prisma = new PrismaClient();
   const events = new InMemoryEventBus();
@@ -33,6 +37,7 @@ async function main() {
       : new MockPaymentProvider();
 
   const deps: AppDeps = {
+    settings: { demoMode: config.DEMO_MODE },
     uow: new PrismaUnitOfWork(prisma),
     clock: new SystemClock(),
     ids: new CryptoIdGenerator(),
@@ -49,7 +54,8 @@ async function main() {
     useCases,
     tokens,
     events,
-    corsOrigins: config.CORS_ORIGINS.split(",").map((s) => s.trim()),
+    corsOrigins: config.FRONTEND_URL.split(",").map((s) => s.trim()),
+    demoMode: config.DEMO_MODE,
     logger: config.NODE_ENV !== "test",
     checkDatabase: () =>
       prisma.$queryRaw`SELECT 1`.then(

@@ -51,6 +51,8 @@ export const HealthResponseSchema = z.object({
   version: z.string(),
   time: z.string(),
   database: z.enum(["up", "down", "not_checked"]),
+  /** True when the server runs in DEMO_MODE (codes shown on screen, demo tools enabled). */
+  demoMode: z.boolean(),
 });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
@@ -66,7 +68,12 @@ export type UserDto = z.infer<typeof UserDtoSchema>;
 
 export const RequestOtpBodySchema = z.object({ phone: PhoneSchema });
 export type RequestOtpBody = z.input<typeof RequestOtpBodySchema>;
-export const RequestOtpResponseSchema = z.object({ sent: z.literal(true), expiresInSeconds: z.number() });
+export const RequestOtpResponseSchema = z.object({
+  sent: z.literal(true),
+  expiresInSeconds: z.number(),
+  /** Only present when the server runs with DEMO_MODE=true, so testers can read the code on screen. */
+  demoCode: z.string().optional(),
+});
 export type RequestOtpResponse = z.infer<typeof RequestOtpResponseSchema>;
 
 export const VerifyOtpBodySchema = z.object({

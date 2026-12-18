@@ -15,6 +15,7 @@ export const systemRoutes = (ctx: RouteContext) => async (app: FastifyInstance) 
     version: ctx.version,
     time: new Date().toISOString(),
     database: await ctx.checkDatabase(),
+    demoMode: ctx.demoMode,
   }));
 
   r.post(

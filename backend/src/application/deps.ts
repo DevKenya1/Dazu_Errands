@@ -11,7 +11,13 @@ import type {
 import type { UnitOfWork } from "./ports/repositories";
 
 /** Everything a use case may depend on. All interfaces; the composition root supplies the real objects. */
+export interface AppSettings {
+  /** DEMO_MODE: OTP codes are returned in the API response and demo tools are enabled. Never use with real users. */
+  demoMode: boolean;
+}
+
 export interface AppDeps {
+  settings: AppSettings;
   uow: UnitOfWork;
   clock: Clock;
   ids: IdGenerator;

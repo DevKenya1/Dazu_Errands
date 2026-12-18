@@ -24,6 +24,7 @@ const sms = new MockSmsProvider();
 const events = new InMemoryEventBus();
 const tokens = new JwtTokenService("smoke-test-secret-0123456789");
 const deps: AppDeps = {
+  settings: { demoMode: false },
   uow: new PrismaUnitOfWork(prisma), clock, ids: new CryptoIdGenerator(), events, tokens,
   payments: new MockPaymentProvider(), sms, whatsapp: new MockWhatsAppProvider(), kyc: new MockKycProvider(),
 };

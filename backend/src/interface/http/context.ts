@@ -12,6 +12,7 @@ export interface RouteContext {
   checkDatabase: () => Promise<"up" | "down" | "not_checked">;
   corsOrigins: string[];
   version: string;
+  demoMode: boolean;
 }
 
 /** Error shapes shown in the OpenAPI docs for protected routes. */

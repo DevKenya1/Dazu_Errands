@@ -40,7 +40,7 @@ export interface TestApp {
 }
 
 /** The whole API wired to in-memory storage and mock providers: fast, no database, same use cases. */
-export async function createTestApp(): Promise<TestApp> {
+export async function createTestApp(options: { demoMode?: boolean } = {}): Promise<TestApp> {
   const uow = new InMemoryUnitOfWork();
   const clock = new FakeClock();
   const sms = new MockSmsProvider();
@@ -48,11 +48,12 @@ export async function createTestApp(): Promise<TestApp> {
   const events = new InMemoryEventBus();
   const tokens = new JwtTokenService("test-secret-test-secret-123456");
   const deps: AppDeps = {
+    settings: { demoMode: options.demoMode ?? false },
     uow, clock, ids: new CryptoIdGenerator(), events, tokens, payments, sms,
     whatsapp: new MockWhatsAppProvider(), kyc: new MockKycProvider(),
   };
   const useCases = buildUseCases(deps);
-  const app = await buildApp({ useCases, tokens, events });
+  const app = await buildApp({ useCases, tokens, events, demoMode: options.demoMode });
 
   const t: TestApp = {
     app, uow, clock, sms, payments, events, useCases, deps,
