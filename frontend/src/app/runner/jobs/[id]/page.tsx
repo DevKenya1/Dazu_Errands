@@ -5,6 +5,7 @@ import { use, useMemo, useState } from "react";
 import type { JobDto, RunnerProgressAction } from "@dazu/shared";
 import { api } from "@/lib/api";
 import { useJob } from "@/lib/useJob";
+import { useT, type TKey } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import { ERRAND_LABELS, STATUS_LABELS, formatKes, telHref } from "@/lib/format";
 import { Alert, Button, Card, Field, PageTitle, Spinner, StatusBadge, inputClass } from "@/components/ui";
@@ -15,16 +16,17 @@ import { OfferCard } from "@/components/runner/OfferCard";
 import { ProblemCard } from "@/components/customer/TrackingExtras";
 import { useRunner } from "@/components/runner/RunnerProvider";
 
-const NEXT_STEP: Partial<Record<JobDto["status"], { action: RunnerProgressAction; label: string }>> = {
-  ACCEPTED: { action: "ARRIVE_PICKUP", label: "I've arrived at pickup" },
-  AT_PICKUP: { action: "CONFIRM_PICKUP", label: "Item picked up" },
-  PICKED_UP: { action: "START_TRANSIT", label: "Start delivery" },
-  IN_TRANSIT: { action: "ARRIVE_DROPOFF", label: "I've arrived at drop-off" },
+const NEXT_STEP: Partial<Record<JobDto["status"], { action: RunnerProgressAction; label: TKey }>> = {
+  ACCEPTED: { action: "ARRIVE_PICKUP", label: "arrivedPickup" },
+  AT_PICKUP: { action: "CONFIRM_PICKUP", label: "pickedUp" },
+  PICKED_UP: { action: "START_TRANSIT", label: "startDelivery" },
+  IN_TRANSIT: { action: "ARRIVE_DROPOFF", label: "arrivedDropoff" },
 };
 
 export default function RunnerJob({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { user } = useSession();
+  const { t } = useT();
   const { lastFixAt } = useRunner();
   const { job, error, reload } = useJob(id, 6_000);
   const [busy, setBusy] = useState(false);
@@ -90,7 +92,7 @@ export default function RunnerJob({ params }: { params: Promise<{ id: string }> 
           <p className="font-semibold">{STATUS_LABELS[job.status]}</p>
           {job.status === "AT_PICKUP" && <PhotoCapture job={job} kind="PICKUP" onDone={reload} />}
           <Button full busy={busy} disabled={stepBlocked} className="min-h-14 text-lg" onClick={() => act(() => api.advanceJob(job.id, { action: step.action }))}>
-            {step.label}
+            {t(step.label)}
           </Button>
         </Card>
       )}
@@ -111,7 +113,7 @@ export default function RunnerJob({ params }: { params: Promise<{ id: string }> 
             />
           </Field>
           <Button full busy={busy} disabled={pin.length !== 4 || !hasDropoffPhoto} className="min-h-14 text-lg" onClick={() => act(async () => { await api.deliverJob(job.id, { pin }); setPin(""); })}>
-            Confirm delivery
+            {t("confirmDelivery")}
           </Button>
           {!hasDropoffPhoto && <p className="text-center text-xs text-zinc-500">Take the drop-off photo first.</p>}
         </Card>

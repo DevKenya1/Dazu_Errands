@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import { AppShell } from "@/components/AppShell";
+import { AppShell, type NavItem } from "@/components/AppShell";
 import { RunnerProvider } from "@/components/runner/RunnerProvider";
 
-const NAV = [
-  { href: "/runner", label: "Jobs", icon: "🛵" },
-  { href: "/runner/earnings", label: "Earnings", icon: "💰" },
-  { href: "/runner/verification", label: "Verification", icon: "🪪" },
-  { href: "/runner/account", label: "Account", icon: "👤" },
+const NAV: NavItem[] = [
+  { href: "/runner", labelKey: "jobs", icon: "🛵" },
+  { href: "/runner/earnings", labelKey: "earnings", icon: "💰" },
+  { href: "/runner/verification", labelKey: "verification", icon: "🪪" },
+  { href: "/runner/account", labelKey: "account", icon: "👤" },
 ];
 
 export default function RunnerLayout({ children }: { children: ReactNode }) {

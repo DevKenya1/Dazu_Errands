@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -12,6 +13,7 @@ interface InstallPromptEvent extends Event {
 export function InstallButton({ className }: { className?: string }) {
   const [evt, setEvt] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
+  const { t } = useT();
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -38,7 +40,7 @@ export function InstallButton({ className }: { className?: string }) {
         setEvt(null);
       }}
     >
-      Install app
+      {t("installApp")}
     </Button>
   );
 }

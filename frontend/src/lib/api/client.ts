@@ -2,6 +2,9 @@ import { z } from "zod";
 import {
   API_PREFIX,
   AdminRunnerListSchema,
+  CircleDtoSchema,
+  CircleListSchema,
+  FavouriteListSchema,
   AdminVerificationListSchema,
   AuthResponseSchema,
   ComplaintDtoSchema,
@@ -29,6 +32,7 @@ import {
   RunnerProfileDtoSchema,
   UserDtoSchema,
   type AdvanceBody,
+  type AddCircleMemberBody,
   type AttachPhotoBody,
   type PanicActionBody,
   type ResolveComplaintBody,
@@ -179,6 +183,14 @@ export function createApiClient({ baseUrl, getToken, fetchImpl }: ApiClientOptio
     resolveComplaint: (id: string, body: ResolveComplaintBody) => post(`/admin/complaints/${id}/resolve`, ComplaintDtoSchema, body),
     dispatchJob: (id: string) => job(id, "dispatch"),
     resetDemo: () => post("/admin/demo/reset", z.object({ ok: z.literal(true) })),
+
+    favourites: () => get("/favourites", FavouriteListSchema),
+    addFavourite: (runnerId: string) => post("/favourites", z.object({ ok: z.literal(true) }), { runnerId }),
+    removeFavourite: (runnerId: string) => request("DELETE", `/favourites/${runnerId}`, z.object({ ok: z.literal(true) })),
+    circles: () => get("/circles", CircleListSchema),
+    createCircle: (name: string) => post("/circles", CircleDtoSchema, { name }),
+    addCircleMember: (id: string, body: AddCircleMemberBody) => post(`/circles/${id}/members`, CircleDtoSchema, body),
+    removeCircleMember: (id: string, userId: string) => request("DELETE", `/circles/${id}/members/${userId}`, CircleDtoSchema),
 
     panic: (body: PanicBody) => post("/panic", CreatedDtoSchema, body),
 

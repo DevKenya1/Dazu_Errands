@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { COMPLAINT_CATEGORIES, type JobDto, type ShareLinkDto } from "@dazu/shared";
 import { api } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -16,6 +17,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 /** One trusted contact gets a read-only link (no login) to follow the delivery. */
 export function ShareCard({ jobId }: { jobId: string }) {
+  const { t } = useT();
   const [link, setLink] = useState<ShareLinkDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -53,7 +55,7 @@ export function ShareCard({ jobId }: { jobId: string }) {
       {!link ? (
         <>
           <p className="text-sm text-zinc-600">They can follow this delivery on a map. No login needed. They cannot see your phone number, PIN or price.</p>
-          <Button variant="secondary" full onClick={create} busy={busy}>Create tracking link</Button>
+          <Button variant="secondary" full onClick={create} busy={busy}>{t("createLink")}</Button>
         </>
       ) : (
         <>
@@ -77,7 +79,7 @@ export function ShareCard({ jobId }: { jobId: string }) {
               WhatsApp
             </a>
           </div>
-          <Button variant="ghost" full onClick={stop} busy={busy}>Stop sharing</Button>
+          <Button variant="ghost" full onClick={stop} busy={busy}>{t("stopSharing")}</Button>
         </>
       )}
     </Card>
@@ -86,6 +88,7 @@ export function ShareCard({ jobId }: { jobId: string }) {
 
 /** 1 to 5 stars after a completed job. */
 export function RateCard({ job, onDone }: { job: JobDto; onDone: () => void }) {
+  const { t } = useT();
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -128,7 +131,7 @@ export function RateCard({ job, onDone }: { job: JobDto; onDone: () => void }) {
           }
         }}
       >
-        Submit rating
+        {t("submitRating")}
       </Button>
     </Card>
   );
@@ -143,10 +146,11 @@ export function ProblemCard({ job, onDone, viewer = "customer" }: { job: JobDto;
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   const canHold = ["ACCEPTED", "AT_PICKUP", "PICKED_UP", "IN_TRANSIT", "AT_DROPOFF", "DELIVERED"].includes(job.status);
 
   if (sent) return <Alert kind="success">Thank you. We received your report and will look into it.</Alert>;
-  if (!open) return <Button variant="secondary" full onClick={() => setOpen(true)}>Report a problem</Button>;
+  if (!open) return <Button variant="secondary" full onClick={() => setOpen(true)}>{t("reportProblem")}</Button>;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

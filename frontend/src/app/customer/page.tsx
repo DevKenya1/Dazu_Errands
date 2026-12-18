@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/useLoad";
+import { useT } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import { Alert, Card, PageTitle, Spinner } from "@/components/ui";
 import { JobCard } from "@/components/JobCard";
@@ -11,6 +12,7 @@ const DONE = ["COMPLETED", "CANCELLED", "FAILED_REASSIGN"];
 
 export default function CustomerHome() {
   const { user } = useSession();
+  const { t } = useT();
   const { data, error, loading } = useLoad(() => api.listJobs(), 10_000);
   const jobs = data?.jobs ?? [];
   const active = jobs.filter((j) => !DONE.includes(j.status));
@@ -20,7 +22,7 @@ export default function CustomerHome() {
     <>
       <PageTitle title={`Hello, ${user?.name.split(" ")[0] ?? ""}`} sub="What can we run for you today?" />
       <Link href="/customer/new" className="mb-5 flex min-h-16 items-center justify-center rounded-2xl bg-brand text-lg font-bold text-white shadow active:bg-teal-900">
-        ➕ Request an errand
+        ➕ {t("requestErrand")}
       </Link>
 
       {error && <Alert kind="error">{error}</Alert>}

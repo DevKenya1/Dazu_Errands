@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ERRAND_TYPES, type ErrandType, type QuoteDto } from "@dazu/shared";
 import { api } from "@/lib/api";
 import { ERRAND_LABELS, formatKes } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { Alert, Button, Card, Field, Input, PageTitle, inputClass } from "@/components/ui";
 import { PinPicker, type Point } from "@/components/PinPicker";
 
@@ -19,6 +20,7 @@ const HIGH_VALUE_MIN = 10_000;
 
 export default function NewErrand() {
   const router = useRouter();
+  const { t } = useT();
   const [errandType, setErrandType] = useState<ErrandType>("PARCEL");
   const [description, setDescription] = useState("");
   const [contents, setContents] = useState("");
@@ -147,7 +149,7 @@ export default function NewErrand() {
       </Card>
 
       <Button type="submit" full busy={busy} className="min-h-14 text-lg">
-        Pay with M-Pesa
+        {t("payMpesa")}
       </Button>
     </form>
   );

@@ -3,9 +3,11 @@
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/useLoad";
 import { formatDateTime, formatKes } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { Alert, Card, PageTitle, Spinner } from "@/components/ui";
 
 export default function Earnings() {
+  const { t } = useT();
   const { data, error, loading } = useLoad(() => api.earnings(), 30_000);
   return (
     <>
@@ -15,7 +17,7 @@ export default function Earnings() {
       {data && (
         <>
           <Card className="mb-4 text-center">
-            <p className="text-xs uppercase tracking-wide text-zinc-500">Total earned</p>
+            <p className="text-xs uppercase tracking-wide text-zinc-500">{t("totalEarned")}</p>
             <p className="text-4xl font-black text-brand">{formatKes(data.totalKes)}</p>
             <p className="text-sm text-zinc-500">{data.completedJobs} completed {data.completedJobs === 1 ? "job" : "jobs"}</p>
           </Card>

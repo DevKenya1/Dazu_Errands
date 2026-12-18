@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { AppShell } from "@/components/AppShell";
+import { AppShell, type NavItem } from "@/components/AppShell";
 
-const NAV = [
-  { href: "/customer", label: "Home", icon: "🏠" },
-  { href: "/customer/new", label: "New errand", icon: "➕" },
-  { href: "/customer/jobs", label: "My errands", icon: "📦" },
-  { href: "/customer/account", label: "Account", icon: "👤" },
+const NAV: NavItem[] = [
+  { href: "/customer", labelKey: "home", icon: "🏠" },
+  { href: "/customer/new", labelKey: "newErrand", icon: "➕" },
+  { href: "/customer/jobs", labelKey: "myErrands", icon: "📦" },
+  { href: "/customer/account", labelKey: "account", icon: "👤" },
 ];
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {

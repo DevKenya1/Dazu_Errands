@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/useLoad";
+import { useT } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import { useRunner } from "@/components/runner/RunnerProvider";
 import { OfferCard } from "@/components/runner/OfferCard";
@@ -16,6 +17,7 @@ const DONE = ["COMPLETED", "CANCELLED", "FAILED_REASSIGN"];
 
 export default function RunnerHome() {
   const { user } = useSession();
+  const { t } = useT();
   const router = useRouter();
   const { profile, verifications, loaded, online, toggling, trackingError, lastFixAt, setOnline } = useRunner();
   const { data, reload } = useLoad(() => api.listJobs(), online ? 4_000 : 15_000);
@@ -48,7 +50,7 @@ export default function RunnerHome() {
       <Card className={`mb-4 space-y-3 ${online ? "border-2 border-emerald-500" : ""}`}>
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-lg font-bold">{online ? "You are online" : "You are offline"}</p>
+            <p className="text-lg font-bold">{online ? t("youAreOnline") : t("youAreOffline")}</p>
             <p className="text-xs text-zinc-500">{online ? (lastFixAt ? `Location shared ${timeAgo(lastFixAt)}` : "Getting your location...") : "Go online to receive job offers"}</p>
           </div>
           <button

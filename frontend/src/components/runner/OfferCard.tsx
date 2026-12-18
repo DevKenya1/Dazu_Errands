@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { JobDto } from "@dazu/shared";
 import { api } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { ERRAND_LABELS, formatKes } from "@/lib/format";
 import { Alert, Button, Card } from "@/components/ui";
 
@@ -20,6 +21,7 @@ export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padSt
 
 /** An incoming job offer with a countdown. Accept or decline. */
 export function OfferCard({ job, onChange }: { job: JobDto; onChange: (acceptedId?: string) => void }) {
+  const { t } = useT();
   const left = useCountdown(job.offerExpiresAt);
   const [busy, setBusy] = useState<"accept" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function OfferCard({ job, onChange }: { job: JobDto; onChange: (acceptedI
     <Card className="space-y-3 border-2 border-brand">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-brand">New job offer</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand">{t("newOffer")}</p>
           <p className="text-lg font-bold">{ERRAND_LABELS[job.errandType]}</p>
         </div>
         <div className="text-right">
@@ -60,8 +62,8 @@ export function OfferCard({ job, onChange }: { job: JobDto; onChange: (acceptedI
       </div>
       {error && <Alert kind="error">{error}</Alert>}
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" disabled={expired} busy={busy === "decline"} onClick={() => act("decline")}>Decline</Button>
-        <Button disabled={expired} busy={busy === "accept"} onClick={() => act("accept")}>Accept</Button>
+        <Button variant="secondary" disabled={expired} busy={busy === "decline"} onClick={() => act("decline")}>{t("decline")}</Button>
+        <Button disabled={expired} busy={busy === "accept"} onClick={() => act("accept")}>{t("accept")}</Button>
       </div>
     </Card>
   );

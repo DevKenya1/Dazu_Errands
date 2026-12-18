@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { ROLE_HOME, useSession } from "@/lib/session";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
 
@@ -12,6 +13,7 @@ type NewRole = "CUSTOMER" | "RUNNER";
 export default function LoginPage() {
   const router = useRouter();
   const { signIn } = useSession();
+  const { t } = useT();
   const [mode, setMode] = useState<Mode>("signin");
   const [step, setStep] = useState<"phone" | "code">("phone");
   const [phone, setPhone] = useState("");
@@ -88,7 +90,7 @@ export default function LoginPage() {
               <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0712 345 678" inputMode="tel" autoComplete="tel" required />
             </Field>
             <Button type="submit" full busy={busy}>
-              Send me a code
+              {t("sendCode")}
             </Button>
           </form>
         ) : (
@@ -97,7 +99,7 @@ export default function LoginPage() {
               <Alert kind="warn">
                 <strong>Demo mode:</strong> your code is <span className="font-mono text-lg font-bold tracking-widest">{demoCode}</span>
                 <button type="button" onClick={() => setCode(demoCode)} className="ml-3 rounded-lg bg-amber-200 px-3 py-1 font-semibold">
-                  Fill it in
+                  {t("fillItIn")}
                 </button>
               </Alert>
             )}
@@ -114,7 +116,7 @@ export default function LoginPage() {
               <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className="text-center text-2xl tracking-[0.4em]" required />
             </Field>
             <Button type="submit" full busy={busy} disabled={code.length !== 6}>
-              Continue
+              {t("continue")}
             </Button>
             <Button type="button" variant="ghost" full onClick={() => { setStep("phone"); setCode(""); setError(null); }}>
               Use a different number

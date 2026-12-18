@@ -5,11 +5,13 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { InstallButton } from "@/components/InstallButton";
 import { HealthStatus } from "@/components/HealthStatus";
+import { useT } from "@/lib/i18n";
 import { ROLE_HOME, useSession } from "@/lib/session";
 
 export function Landing() {
   const { user, loading } = useSession();
   const router = useRouter();
+  const { t } = useT();
 
   useEffect(() => {
     if (!loading && user) router.replace(ROLE_HOME[user.role]);
@@ -23,7 +25,7 @@ export function Landing() {
 
       <div className="flex w-full flex-col gap-3">
         <Link href="/login" className="flex min-h-14 items-center justify-center rounded-xl bg-brand text-lg font-semibold text-white active:bg-teal-900">
-          Sign in or create account
+          {t("signInOrCreate")}
         </Link>
         <InstallButton className="w-full" />
       </div>

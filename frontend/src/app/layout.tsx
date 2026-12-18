@@ -3,6 +3,7 @@ import "./globals.css";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { DemoBanner } from "@/components/DemoBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { LangProvider } from "@/lib/i18n";
 import { SessionProvider } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -23,11 +24,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full bg-zinc-50 text-zinc-900">
-        <SessionProvider>
-          <OfflineBanner />
-          <DemoBanner />
-          {children}
-        </SessionProvider>
+        <LangProvider>
+          <SessionProvider>
+            <OfflineBanner />
+            <DemoBanner />
+            {children}
+          </SessionProvider>
+        </LangProvider>
         <RegisterServiceWorker />
       </body>
     </html>

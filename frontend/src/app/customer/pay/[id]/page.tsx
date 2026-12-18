@@ -7,6 +7,7 @@ import type { PaymentIntentDto } from "@dazu/shared";
 import { api } from "@/lib/api";
 import { formatKes } from "@/lib/format";
 import { Alert, Button, Card, PageTitle } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 
 /** Waits for the M-Pesa prompt to be approved. In DEMO_MODE a panel lets the tester approve or decline. */
@@ -14,6 +15,7 @@ export default function PayPage({ params }: { params: Promise<{ id: string }> })
   const { id } = use(params);
   const router = useRouter();
   const { user } = useSession();
+  const { t } = useT();
   const [intent, setIntent] = useState<PaymentIntentDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,8 +83,8 @@ export default function PayPage({ params }: { params: Promise<{ id: string }> })
           <p className="text-sm font-bold text-amber-900">Demo panel (no real money)</p>
           <p className="text-xs text-amber-800">Pretend to be the customer&apos;s phone: approve or decline the M-Pesa prompt.</p>
           <div className="grid grid-cols-2 gap-2">
-            <Button onClick={() => resolve("approve")} busy={busy}>Approve payment</Button>
-            <Button variant="danger" onClick={() => resolve("decline")} busy={busy}>Decline</Button>
+            <Button onClick={() => resolve("approve")} busy={busy}>{t("approvePayment")}</Button>
+            <Button variant="danger" onClick={() => resolve("decline")} busy={busy}>{t("decline")}</Button>
           </div>
         </Card>
       )}

@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { Alert, Button } from "@/components/ui";
 
 /** Two-tap emergency button: tap, then confirm. Sends the phone's location if it can get it quickly. */
 export function PanicButton({ jobId }: { jobId?: string }) {
   const [step, setStep] = useState<"idle" | "confirm" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
+  const { t } = useT();
 
   async function send() {
     setStep("sending");
@@ -35,7 +37,7 @@ export function PanicButton({ jobId }: { jobId?: string }) {
   if (step === "idle") {
     return (
       <Button variant="danger" full onClick={() => setStep("confirm")}>
-        🚨 Emergency / Panic
+        🚨 {t("panic")}
       </Button>
     );
   }
