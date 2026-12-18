@@ -178,6 +178,7 @@ describe("Panic alerts (ListPanicAlerts, UpdatePanicAlert)", () => {
 
     expect((await call("GET", "/admin/panic", admin.token)).json().alerts).toHaveLength(1); // closed ones leave the open list
     expect((await call("GET", "/admin/panic?all=true", admin.token)).json().alerts).toHaveLength(2);
+    expect((await call("GET", "/admin/panic?all=false", admin.token)).json().alerts).toHaveLength(1); // the text "false" really means false
     const again = await call("POST", `/admin/panic/${raised.id}`, admin.token, { status: "FALSE_ALARM" });
     expect(again.statusCode).toBe(409);
     expect((await call("POST", "/admin/panic/nope", admin.token, { status: "RESOLVED" })).statusCode).toBe(404);

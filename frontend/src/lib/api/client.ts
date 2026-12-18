@@ -1,7 +1,14 @@
 import { z } from "zod";
 import {
   API_PREFIX,
+  AdminRunnerListSchema,
+  AdminVerificationListSchema,
   AuthResponseSchema,
+  ComplaintDtoSchema,
+  ComplaintListSchema,
+  PanicAlertDtoSchema,
+  PanicAlertListSchema,
+  ReviewResultSchema,
   CreatedDtoSchema,
   EarningsDtoSchema,
   ErrorResponseSchema,
@@ -23,6 +30,9 @@ import {
   UserDtoSchema,
   type AdvanceBody,
   type AttachPhotoBody,
+  type PanicActionBody,
+  type ResolveComplaintBody,
+  type ReviewVerificationBody,
   type ComplaintBody,
   type CreateJobBody,
   type DemoResolveBody,
@@ -158,6 +168,17 @@ export function createApiClient({ baseUrl, getToken, fetchImpl }: ApiClientOptio
     runnerProfile: () => get("/runners/me", RunnerProfileDtoSchema),
     setRunnerOnline: (isOnline: boolean) => put("/runners/me/status", RunnerProfileDtoSchema, { isOnline }),
     setRunnerLocation: (lat: number, lng: number) => put("/runners/me/location", RunnerProfileDtoSchema, { lat, lng }),
+
+    adminVerifications: () => get("/admin/verifications", AdminVerificationListSchema),
+    reviewVerification: (id: string, body: ReviewVerificationBody) => post(`/admin/verifications/${id}/review`, ReviewResultSchema, body),
+    adminRunners: () => get("/admin/runners", AdminRunnerListSchema),
+    adminJobs: (scope: "active" | "disputed" | "all" = "active") => get(`/admin/jobs?scope=${scope}`, JobListResponseSchema),
+    adminPanic: (all = false) => get(`/admin/panic?all=${all}`, PanicAlertListSchema),
+    updatePanic: (id: string, body: PanicActionBody) => post(`/admin/panic/${id}`, PanicAlertDtoSchema, body),
+    adminComplaints: () => get("/admin/complaints", ComplaintListSchema),
+    resolveComplaint: (id: string, body: ResolveComplaintBody) => post(`/admin/complaints/${id}/resolve`, ComplaintDtoSchema, body),
+    dispatchJob: (id: string) => job(id, "dispatch"),
+    resetDemo: () => post("/admin/demo/reset", z.object({ ok: z.literal(true) })),
 
     panic: (body: PanicBody) => post("/panic", CreatedDtoSchema, body),
 

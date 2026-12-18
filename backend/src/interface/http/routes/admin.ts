@@ -21,6 +21,9 @@ import type { ComplaintRow, PanicRow, VerificationWithRunner } from "../../../ap
 import { bearer, errorResponses, IdParams, type RouteContext } from "../context";
 import { toJobDto } from "../presenters";
 
+/** ?all=true shows closed items too. (z.coerce.boolean() would treat the text "false" as true, so spell it out.) */
+const OpenFilter = z.object({ all: z.enum(["true", "false"]).default("false").transform((v) => v === "true") });
+
 const toAdminVerification = ({ verification: v, runner }: VerificationWithRunner): AdminVerificationDto => ({
   id: v.id,
   type: v.type,
@@ -107,7 +110,7 @@ export const adminRoutes = (ctx: RouteContext) => async (app: FastifyInstance) =
 
   r.get(
     "/admin/panic",
-    { preHandler: admin, schema: { ...secured, summary: "Panic alerts (open ones by default)", querystring: z.object({ all: z.coerce.boolean().default(false) }), response: { 200: PanicAlertListSchema, ...errorResponses } } },
+    { preHandler: admin, schema: { ...secured, summary: "Panic alerts (open ones by default)", querystring: OpenFilter, response: { 200: PanicAlertListSchema, ...errorResponses } } },
     async (req) => ({ alerts: (await uc.listPanicAlerts.execute({ actor: req.actor!, onlyOpen: !req.query.all })).map(toPanicAlert) }),
   );
 
@@ -119,7 +122,7 @@ export const adminRoutes = (ctx: RouteContext) => async (app: FastifyInstance) =
 
   r.get(
     "/admin/complaints",
-    { preHandler: admin, schema: { ...secured, summary: "Complaints (open ones by default)", querystring: z.object({ all: z.coerce.boolean().default(false) }), response: { 200: ComplaintListSchema, ...errorResponses } } },
+    { preHandler: admin, schema: { ...secured, summary: "Complaints (open ones by default)", querystring: OpenFilter, response: { 200: ComplaintListSchema, ...errorResponses } } },
     async (req) => ({ complaints: (await uc.listComplaints.execute({ actor: req.actor!, onlyOpen: !req.query.all })).map(toComplaint) }),
   );
 
