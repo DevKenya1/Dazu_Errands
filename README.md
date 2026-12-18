@@ -2,114 +2,89 @@
 
 A trusted errand and delivery service for Nairobi, Kenya. Customers request errands, verified runners do them, and trust and safety is built in. Currency is KES, phone numbers are +254.
 
-**This is Stage 1:** backend foundations only (database, job state machine, money ledger, seed data, tests). The web app is a placeholder home page.
+**Stage 1** (this repo): the backend API with all the money, state-machine and safety rules, a seeded database, and a placeholder PWA home page that talks to the API. There are no customer or runner screens yet.
 
-## Stack
-
-TypeScript, Next.js (App Router) + Tailwind, PostgreSQL + Prisma 6, Vitest. No PostGIS: coordinates are decimal columns and distance uses a haversine helper.
+| Folder | What it is |
+| --- | --- |
+| [`backend/`](backend) | Standalone REST API: Fastify, Zod, Prisma + PostgreSQL, JWT (phone + SMS code), Server-Sent Events. Clean architecture. |
+| [`frontend/`](frontend) | Next.js (App Router) + Tailwind PWA. A pure API client; it never touches the database. |
+| [`shared/`](shared) | Zod schemas, enums and TypeScript types used by both (and by a future Expo app). |
+| [`docs/`](docs) | [`architecture.md`](docs/architecture.md), [`api.md`](docs/api.md), generated [`openapi.json`](docs/openapi.json) |
 
 ## Setup on Windows (PowerShell)
 
-You need Node 20+ (tested on 22), npm, Git and PostgreSQL 14+ running locally.
-
-1. **Install dependencies**
-
-   ```powershell
-   npm install
-   ```
-
-   This also runs `prisma generate`.
-
-2. **Create your `.env`**
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-   Edit `DATABASE_URL` if your Postgres user or password isn't `postgres`/`postgres`:
-
-   ```
-   DATABASE_URL="postgresql://USER:PASSWORD@127.0.0.1:5432/dazu_errands?schema=public"
-   ```
-
-   Prisma creates the `dazu_errands` database on first migrate if the user is allowed to. To create it yourself:
-
-   ```powershell
-   psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE dazu_errands;"
-   ```
-
-3. **Create the tables and load seed data**
-
-   ```powershell
-   npm run db:migrate
-   npm run db:seed
-   ```
-
-   (`db:migrate` runs `prisma migrate dev`, which also seeds on a fresh database. Running `db:seed` again is safe.)
-
-4. **Run the tests**
-
-   ```powershell
-   npm test
-   ```
-
-5. **Start the app**
-
-   ```powershell
-   npm run dev
-   ```
-
-   Open http://localhost:3000.
-
-### Optional: Docker
-
-If you'd rather run Postgres in Docker, install Docker Desktop and run a container that matches the default connection string:
+You need Node 20+ (tested on 22), npm, Git, and PostgreSQL 14+ running on 127.0.0.1:5432. Docker is not needed.
 
 ```powershell
-docker run -d --name dazu-pg -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=dazu_errands postgres:16
+# 1. Install everything (all three packages, and generate the Prisma client)
+npm install
+
+# 2. Create the env files
+Copy-Item backend\.env.example backend\.env
+Copy-Item frontend\.env.example frontend\.env.local
+
+# 3. Create the database tables and load the seed data
+npm run db:migrate
+npm run db:seed
+
+# 4. Run backend and frontend together
+npm run dev
 ```
 
-## Commands
+- Frontend: http://localhost:3000 (shows the result of `GET /api/v1/health`)
+- API: http://localhost:4000/api/v1/health
+- API docs: http://localhost:4000/api/v1/docs
+
+`backend\.env` expects PostgreSQL user `postgres` with password `postgres`. If yours differs, edit `DATABASE_URL`:
+
+```
+DATABASE_URL="postgresql://USER:PASSWORD@127.0.0.1:5432/dazu_errands?schema=public"
+```
+
+Prisma creates the `dazu_errands` database if the user is allowed to. Otherwise: `psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE dazu_errands;"`.
+
+**Logging in during development:** the SMS provider is a mock that prints the login code in the backend console (look for `[MockSMS]`). See [docs/api.md](docs/api.md) for seeded phone numbers and a PowerShell walkthrough.
+
+## Commands (run from the repo root)
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Start Next.js on port 3000 |
-| `npm test` | Run all unit tests once (no database needed) |
-| `npm run test:watch` | Re-run tests on change |
-| `npm run typecheck` | TypeScript check |
-| `npm run db:migrate` | Apply/create Prisma migrations |
-| `npm run db:seed` | Load zones, admin, customers, runners |
+| `npm run dev` | Backend (port 4000) and frontend (port 3000) together |
+| `npm run dev:backend` / `npm run dev:frontend` | One at a time |
+| `npm test` | All tests: shared and backend. No database needed |
+| `npm run typecheck` | TypeScript check for all packages |
+| `npm run lint` | ESLint (frontend) |
+| `npm run build` | Production build of the frontend |
+| `npm run start:web` | Serve the production frontend (needed to test the service worker / install prompt) |
+| `npm run db:migrate` | Apply Prisma migrations |
+| `npm run db:seed` | Load zones, admin, customers, runners (safe to repeat) |
 | `npm run db:reset` | Drop and recreate the database, then seed (**destroys all data**) |
-| `npm run demo` | End-to-end smoke test of the services against your seeded database |
+| `npm run smoke` | End-to-end check against your real seeded database, through the HTTP API |
+| `npm run openapi` | Regenerate `docs/openapi.json` |
 
-## What's where
+## Tests
 
-| Path | Purpose |
+`npm test` runs, in a few seconds and without a database:
+
+- the job state machine (every legal and illegal transition, PIN rules, tier rules, offer timeout and reassignment)
+- the double-entry ledger, pricing, haversine
+- **API integration tests** through the real Fastify routes and use cases (in-memory storage, mock providers), covering every use case that has an HTTP route
+- an architecture test that fails if a layer imports something it shouldn't (see `docs/architecture.md`)
+
+`npm run smoke` repeats the main flow against real PostgreSQL to prove the Prisma repositories behave the same.
+
+## What is real and what is stubbed
+
+| Real | Stubbed or mock |
 | --- | --- |
-| `prisma/schema.prisma` | All tables. Money is whole KES (`Int`); coordinates are `Decimal(9,6)` |
-| `prisma/seed.ts` | 5 zones, 1 admin, 5 customers, 8 runners (tiers 0 to 3), sample prices |
-| `src/lib/jobs/stateMachine.ts` | **Pure** state machine: a transitions table plus `transition()`. Produces the patch and the `JobEvent` for every change |
-| `src/lib/jobs/dispatch.ts` | **Pure** runner ranking and the 3-minute timeout / reassignment plan |
-| `src/lib/jobs/jobService.ts` | Database glue: `createJob`, `applyAction`, `dispatchJob`. The only code that writes job state |
-| `src/lib/ledger/ledger.ts` | **Pure** double-entry builders (`hold`, `release`, `refund`) and the balance check |
-| `src/lib/ledger/ledgerService.ts` | Writes ledger entries inside the same DB transaction as the job change |
-| `src/lib/pricing.ts` | Base fee + per-km price by errand type, and the platform fee split |
-| `src/lib/geo.ts` | Haversine distance |
-| `src/lib/adapters/index.ts` | `PaymentProvider`, `SmsProvider`, `WhatsAppProvider`, `KycProvider` interfaces and mock versions |
+| REST API, validation, JWT auth, OTP flow | SMS: mock prints codes to the console |
+| Job state machine, audit log, dispatch with timeouts | Payments: mock provider (M-Pesa class exists but throws "not implemented") |
+| Double-entry ledger, escrow, refunds | WhatsApp, KYC: mocks |
+| Prisma + PostgreSQL, seed data | No admin tools for approving runner verification yet |
+| Server-Sent Events for status and runner location | Event bus is in-process (one API server only) |
+| PWA: manifest, icons, service worker, offline page | Receiver PIN stored in clear text so the customer can see it |
 
-## Rules built in
+## Notes
 
-- **States:** REQUESTED → OFFERED → ACCEPTED → AT_PICKUP → PICKED_UP → IN_TRANSIT → AT_DROPOFF → DELIVERED → COMPLETED, plus CANCELLED, DISPUTED, FAILED_REASSIGN. Anything not in the table is rejected, and each action lists who may do it (customer, runner, admin, system).
-- **Delivery PIN:** DELIVERED needs the receiver's 4-digit PIN. Five wrong attempts lock delivery. Wrong attempts are logged.
-- **Offers:** a runner has 3 minutes to accept. After that, `dispatchJob` offers the job to the next nearest eligible runner (online, in range, not already tried), or moves it to FAILED_REASSIGN. Run `dispatchPending` on a timer to drive this (not wired up yet).
-- **Tiers** (from approved verifications): 0 none, 1 ID + selfie, 2 + guarantor, 3 + police clearance. Tier 0 can't take jobs. Goods declared at KES 10,000 or more go to tier 3 only.
-- **Money:** payment is held in escrow when the job is created, released to the runner (minus the 15% platform fee) on COMPLETED, and refunded on CANCELLED or an upheld dispute. Each ledger transaction must balance, and release/refund fail unless the full amount is in escrow, so money cannot be paid out twice.
-
-## Known limits (Stage 1)
-
-- No authentication or screens yet.
-- The receiver PIN is stored in clear text so the customer can see it. Fine for a prototype.
-- Nothing calls `dispatchPending` on a schedule yet, and runner location freshness isn't checked.
-- Distance is straight-line × 1.3, not real road routing.
-- The adapters are interfaces with mocks only. No real M-Pesa, SMS, WhatsApp or KYC.
-- Prisma 6 reads the seed command from `package.json`; it prints a deprecation notice about Prisma 7.
+- The service worker is only registered in production builds. To try installing the app: `npm run build`, then `npm run start:web`, and open http://localhost:3000 in Chrome or Edge.
+- `next` is also listed in the root `package.json` so npm hoists it where `eslint-config-next` can find it. Leave it there.
