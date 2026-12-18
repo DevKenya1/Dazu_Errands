@@ -1,4 +1,4 @@
-import type { ActorRole, ErrandType, JobStatus, Role } from "./constants";
+import type { ActorRole, ErrandType, JobStatus, Role, VerificationType } from "./constants";
 import type { JobSnapshot } from "./jobStateMachine";
 
 // Plain data shapes the rest of the app passes around. No database types, no framework types.
@@ -119,6 +119,19 @@ export interface Complaint {
   resolution: string | null;
   createdAt: Date;
   resolvedAt: Date | null;
+}
+
+export interface Verification {
+  id: string;
+  runnerId: string;
+  type: VerificationType;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  documentRef: string | null;
+  details: { name: string; phone: string; relationship: string } | null;
+  notes: string | null;
+  reviewedById: string | null;
+  reviewedAt: Date | null;
+  createdAt: Date;
 }
 
 export interface JobEvent {

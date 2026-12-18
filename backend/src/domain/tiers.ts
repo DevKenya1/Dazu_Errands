@@ -25,3 +25,13 @@ export function canRunnerTakeJob(tier: number, declaredValueKes: number): boolea
   if (tier < 1) return false;
   return isHighValue(declaredValueKes) ? tier >= 3 : true;
 }
+
+/** A runner can submit a document again after a rejection, so only the newest record per type counts. */
+export function latestPerType<T extends { type: VerificationType; createdAt: Date }>(records: T[]): T[] {
+  const latest = new Map<VerificationType, T>();
+  for (const r of records) {
+    const cur = latest.get(r.type);
+    if (!cur || r.createdAt.getTime() >= cur.createdAt.getTime()) latest.set(r.type, r);
+  }
+  return [...latest.values()];
+}

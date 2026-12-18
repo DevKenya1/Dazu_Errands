@@ -5,7 +5,7 @@ import type {
   Repositories,
   UnitOfWork,
 } from "../../application/ports/repositories";
-import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User } from "../../domain/entities";
+import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User, Verification } from "../../domain/entities";
 import type { JobPatch } from "../../domain/jobStateMachine";
 import type { Posting } from "../../domain/ledger";
 
@@ -24,6 +24,9 @@ export interface MemoryState {
   ledger: Posting[];
   panics: PanicAlert[];
   otps: Map<string, OtpRecord>;
+  verifications: Map<string, Verification>;
+  /** When each ledger posting was written (parallel to `ledger`). */
+  ledgerTimes: Date[];
   intents: Map<string, PaymentIntent>;
   links: Map<string, TrackingLink>;
   files: Map<string, StoredFile>;
@@ -42,6 +45,8 @@ export const emptyState = (): MemoryState => ({
   ledger: [],
   panics: [],
   otps: new Map(),
+  verifications: new Map(),
+  ledgerTimes: [],
   intents: new Map(),
   links: new Map(),
   files: new Map(),
@@ -60,6 +65,21 @@ function reposFor(s: MemoryState): Repositories {
     [...s.jobs.values()].map(hydrate).filter(pred).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
   return {
+    verifications: {
+      async create(v) {
+        const row: Verification = { ...v, status: "PENDING", notes: null, reviewedById: null, reviewedAt: null, createdAt: new Date(++s.seq) };
+        s.verifications.set(v.id, row);
+        return row;
+      },
+      async findById(id) { return s.verifications.get(id) ?? null; },
+      async listForRunner(runnerId) { return [...s.verifications.values()].filter((v) => v.runnerId === runnerId); },
+      async listByStatus(status) { return [...s.verifications.values()].filter((v) => status.includes(v.status)); },
+      async review(id, p) {
+        const v = { ...s.verifications.get(id)!, status: p.status, notes: p.notes, reviewedById: p.reviewedById, reviewedAt: p.at };
+        s.verifications.set(id, v);
+        return v;
+      },
+    },
     payments: {
       async create(i) {
         const intent: PaymentIntent = { ...i, status: "PENDING", jobId: null, failureReason: null, createdAt: new Date() };
@@ -157,6 +177,12 @@ function reposFor(s: MemoryState): Repositories {
         s.profiles.set(userId, p);
         return p;
       },
+      async setTier(userId, tier) {
+        const p = { ...s.profiles.get(userId)!, tier };
+        s.profiles.set(userId, p);
+        return p;
+      },
+      async listAll() { return [...s.profiles.values()]; },
       async listDispatchCandidates() {
         return [...s.profiles.values()]
           .filter((p) => p.isOnline && p.tier >= 1)
@@ -205,7 +231,17 @@ function reposFor(s: MemoryState): Repositories {
       async listEvents(jobId) { return s.events.filter((e) => e.jobId === jobId); },
     },
     ledger: {
-      async add(postings) { s.ledger.push(...postings); },
+      async add(postings) {
+        s.ledger.push(...postings);
+        s.ledgerTimes.push(...postings.map(() => new Date()));
+      },
+      async earningsFor(userId) {
+        return s.ledger
+          .map((p, i) => ({ p, at: s.ledgerTimes[i] }))
+          .filter(({ p }) => p.userId === userId && p.account === "RUNNER_EARNINGS" && p.kind === "RELEASE")
+          .map(({ p, at }) => ({ jobId: p.jobId, amountKes: p.amountKes, at }))
+          .reverse();
+      },
       async forJob(jobId) { return s.ledger.filter((p) => p.jobId === jobId); },
     },
     panic: {

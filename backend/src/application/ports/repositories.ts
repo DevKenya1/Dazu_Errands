@@ -1,5 +1,5 @@
 import type { ActorRole, JobStatus, Role } from "../../domain/constants";
-import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User } from "../../domain/entities";
+import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User, Verification } from "../../domain/entities";
 import type { RunnerCandidate } from "../../domain/dispatch";
 import type { Posting } from "../../domain/ledger";
 import type { JobPatch } from "../../domain/jobStateMachine";
@@ -22,6 +22,16 @@ export interface RunnerRepository {
   setLocation(userId: string, lat: number, lng: number, at: Date): Promise<RunnerProfile>;
   /** Online runners with tier >= 1, as plain candidates for dispatch. */
   listDispatchCandidates(): Promise<RunnerCandidate[]>;
+  setTier(userId: string, tier: number): Promise<RunnerProfile>;
+  listAll(): Promise<RunnerProfile[]>;
+}
+
+export interface VerificationRepository {
+  create(v: { id: string; runnerId: string; type: Verification["type"]; documentRef: string | null; details: Verification["details"] }): Promise<Verification>;
+  findById(id: string): Promise<Verification | null>;
+  listForRunner(runnerId: string): Promise<Verification[]>;
+  listByStatus(status: Verification["status"][]): Promise<Verification[]>;
+  review(id: string, patch: { status: "APPROVED" | "REJECTED"; notes: string | null; reviewedById: string; at: Date }): Promise<Verification>;
 }
 
 export interface NewAddress {
@@ -82,7 +92,15 @@ export interface JobRepository {
   listEvents(jobId: string): Promise<JobEvent[]>;
 }
 
+export interface EarningEntry {
+  jobId: string;
+  amountKes: number;
+  at: Date;
+}
+
 export interface LedgerRepository {
+  /** What this runner has been paid (RELEASE entries credited to RUNNER_EARNINGS), newest first. */
+  earningsFor(userId: string): Promise<EarningEntry[]>;
   add(postings: Posting[]): Promise<void>;
   forJob(jobId: string): Promise<Posting[]>;
 }
@@ -145,6 +163,7 @@ export interface ComplaintRepository {
 }
 
 export interface Repositories {
+  verifications: VerificationRepository;
   payments: PaymentIntentRepository;
   tracking: TrackingLinkRepository;
   files: FileRepository;

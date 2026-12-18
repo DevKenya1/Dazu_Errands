@@ -4,6 +4,7 @@ import { GetPaymentIntent, SimulatePayment, StartCheckout } from "./checkout";
 import { DescribeJobs } from "./describe";
 import { FileComplaint, RateJob } from "./feedback";
 import { AttachJobPhoto, GetFile, UploadFile } from "./files";
+import { GetEarnings, ListMyVerifications, SubmitVerification } from "./verification";
 import { CreateTrackingLink, GetPublicTracking, RevokeTrackingLink } from "./tracking";
 import { DispatchPendingJobs, OfferJob } from "./dispatch";
 import {
@@ -34,6 +35,9 @@ export function buildUseCases(deps: AppDeps) {
     getPaymentIntent: new GetPaymentIntent(deps),
     simulatePayment: new SimulatePayment(deps),
     describeJobs: new DescribeJobs(deps),
+    submitVerification: new SubmitVerification(deps),
+    listMyVerifications: new ListMyVerifications(deps),
+    getEarnings: new GetEarnings(deps),
     createTrackingLink: new CreateTrackingLink(deps),
     revokeTrackingLink: new RevokeTrackingLink(deps),
     getPublicTracking: new GetPublicTracking(deps),

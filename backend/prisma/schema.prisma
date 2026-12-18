@@ -159,7 +159,8 @@ model Verification {
   runner       RunnerProfile      @relation(fields: [runnerId], references: [userId], onDelete: Cascade)
   type         VerificationType
   status       VerificationStatus @default(PENDING)
-  documentRef  String? // pointer to stored document/selfie, or guarantor phone
+  documentRef  String? // id of the uploaded file (StoredFile)
+  details      Json? // guarantor name, phone and relationship
   notes        String?
   reviewedById String?
   reviewedBy   User?              @relation("VerificationReviewer", fields: [reviewedById], references: [id])

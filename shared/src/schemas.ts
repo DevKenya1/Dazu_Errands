@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  VerificationTypeSchema,
   DisputeOutcomeSchema,
   ErrandTypeSchema,
   JobStatusSchema,
@@ -276,6 +277,45 @@ export const UploadDtoSchema = z.object({ id: z.string(), purpose: FilePurposeSc
 export type UploadDto = z.infer<typeof UploadDtoSchema>;
 export const AttachPhotoBodySchema = z.object({ kind: PhotoKindSchema, fileId: z.string() });
 export type AttachPhotoBody = z.input<typeof AttachPhotoBodySchema>;
+// ---------- Runner verification and earnings ----------
+
+export const VERIFICATION_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
+export const VerificationStatusSchema = z.enum(VERIFICATION_STATUSES);
+
+export const GuarantorDetailsSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  phone: PhoneSchema,
+  relationship: z.string().trim().min(2).max(40),
+});
+export type GuarantorDetails = z.infer<typeof GuarantorDetailsSchema>;
+/** How guarantor details are returned (the phone is already normalised). */
+export const GuarantorDtoSchema = z.object({ name: z.string(), phone: z.string(), relationship: z.string() });
+
+/** ID, selfie and police clearance need an uploaded file; the guarantor needs their details. */
+export const SubmitVerificationBodySchema = z
+  .object({ type: VerificationTypeSchema, fileId: z.string().optional(), details: GuarantorDetailsSchema.optional() })
+  .refine((b) => (b.type === "GUARANTOR" ? !!b.details : !!b.fileId), { message: "Attach the document, or the guarantor's details" });
+export type SubmitVerificationBody = z.input<typeof SubmitVerificationBodySchema>;
+
+export const VerificationDtoSchema = z.object({
+  id: z.string(),
+  type: VerificationTypeSchema,
+  status: VerificationStatusSchema,
+  notes: z.string().nullable(),
+  fileId: z.string().nullable(),
+  details: GuarantorDtoSchema.nullable(),
+  createdAt: z.string(),
+});
+export type VerificationDto = z.infer<typeof VerificationDtoSchema>;
+export const VerificationListSchema = z.object({ verifications: z.array(VerificationDtoSchema) });
+
+export const EarningsDtoSchema = z.object({
+  totalKes: z.number().int(),
+  completedJobs: z.number().int(),
+  items: z.array(z.object({ jobId: z.string(), description: z.string(), amountKes: z.number().int(), at: z.string() })),
+});
+export type EarningsDto = z.infer<typeof EarningsDtoSchema>;
+
 // ---------- Runners ----------
 
 export const RunnerStatusBodySchema = z.object({ isOnline: z.boolean() });

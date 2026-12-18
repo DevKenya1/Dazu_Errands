@@ -16,9 +16,10 @@ import type {
   RunnerRepository,
   TrackingLinkRepository,
   UnitOfWork,
+  VerificationRepository,
   UserRepository,
 } from "../../application/ports/repositories";
-import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User } from "../../domain/entities";
+import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User, Verification } from "../../domain/entities";
 import type { RunnerCandidate } from "../../domain/dispatch";
 import type { JobPatch } from "../../domain/jobStateMachine";
 import type { Posting } from "../../domain/ledger";
@@ -123,6 +124,12 @@ class PrismaRunners implements RunnerRepository {
       await this.db.runnerProfile.update({ where: { userId }, data: { lastLat: lat, lastLng: lng, lastLocationAt: at } }),
     );
   }
+  async setTier(userId: string, tier: number) {
+    return toProfile(await this.db.runnerProfile.update({ where: { userId }, data: { tier } }));
+  }
+  async listAll() {
+    return (await this.db.runnerProfile.findMany({ orderBy: { createdAt: "asc" } })).map(toProfile);
+  }
   async listDispatchCandidates(): Promise<RunnerCandidate[]> {
     const rows = await this.db.runnerProfile.findMany({ where: { isOnline: true, tier: { gte: 1 } } });
     return rows.map((p) => ({ userId: p.userId, tier: p.tier, isOnline: p.isOnline, lat: numOrNull(p.lastLat), lng: numOrNull(p.lastLng) }));
@@ -192,6 +199,10 @@ class PrismaJobs implements JobRepository {
 
 class PrismaLedger implements LedgerRepository {
   constructor(private db: Db) {}
+  async earningsFor(userId: string) {
+    const rows = await this.db.ledgerEntry.findMany({ where: { userId, account: "RUNNER_EARNINGS", kind: "RELEASE" }, orderBy: { createdAt: "desc" } });
+    return rows.map((r) => ({ jobId: r.jobId, amountKes: r.amountKes, at: r.createdAt }));
+  }
   async add(postings: Posting[]) {
     await this.db.ledgerEntry.createMany({ data: postings });
   }
@@ -237,6 +248,29 @@ class PrismaOtps implements OtpRepository {
   }
   async delete(phone: string) {
     await this.db.otpCode.deleteMany({ where: { phone } });
+  }
+}
+
+class PrismaVerifications implements VerificationRepository {
+  constructor(private db: Db) {}
+  private map(v: Prisma.VerificationGetPayload<object>): Verification {
+    return { ...v, details: (v.details ?? null) as Verification["details"] };
+  }
+  async create(v: { id: string; runnerId: string; type: Verification["type"]; documentRef: string | null; details: Verification["details"] }) {
+    return this.map(await this.db.verification.create({ data: { ...v, details: v.details ?? undefined } }));
+  }
+  async findById(id: string) {
+    const v = await this.db.verification.findUnique({ where: { id } });
+    return v && this.map(v);
+  }
+  async listForRunner(runnerId: string) {
+    return (await this.db.verification.findMany({ where: { runnerId }, orderBy: { createdAt: "asc" } })).map((v) => this.map(v));
+  }
+  async listByStatus(status: Verification["status"][]) {
+    return (await this.db.verification.findMany({ where: { status: { in: status } }, orderBy: { createdAt: "asc" } })).map((v) => this.map(v));
+  }
+  async review(id: string, p: { status: "APPROVED" | "REJECTED"; notes: string | null; reviewedById: string; at: Date }) {
+    return this.map(await this.db.verification.update({ where: { id }, data: { status: p.status, notes: p.notes, reviewedById: p.reviewedById, reviewedAt: p.at } }));
   }
 }
 
@@ -328,6 +362,7 @@ class PrismaComplaints implements ComplaintRepository {
 
 function repositoriesFor(db: Db): Repositories {
   return {
+    verifications: new PrismaVerifications(db),
     payments: new PrismaPayments(db),
     tracking: new PrismaTracking(db),
     files: new PrismaFiles(db),
