@@ -68,8 +68,11 @@ export async function runJobAction(deps: AppDeps, jobId: string, action: JobActi
     at: now.toISOString(),
   });
   if (refunded && job.paymentRef) {
-    // The ledger is already correct; if the provider call fails an admin can retry the refund.
-    await deps.payments.refund(job.paymentRef, job.priceKes).catch((e) => console.error("Payment refund failed", e));
+    // The ledger is already correct. If telling the provider fails, remember it: the dispatch worker retries (RetryFailedRefunds).
+    await deps.payments.refund(job.paymentRef, job.priceKes).catch(async (e) => {
+      console.error(`Payment refund failed for job ${jobId}; will retry`, e);
+      await deps.uow.run((r) => r.jobs.setRefundPending(jobId, true));
+    });
   }
   return job;
 }

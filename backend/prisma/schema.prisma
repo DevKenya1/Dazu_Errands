@@ -222,13 +222,14 @@ model Job {
   offerExpiresAt     DateTime?
   attemptedRunnerIds String[]  @default([])
 
-  paymentRef   String? // payment provider's reference, used for refunds
-  contents     String? // what is being carried / bought, as typed by the customer
-  cancelReason String?
-  deliveredAt  DateTime?
-  completedAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  paymentRef    String? // payment provider's reference, used for refunds
+  contents      String? // what is being carried / bought, as typed by the customer
+  refundPending Boolean   @default(false) // the ledger refund is done but the payment provider call failed; a worker retries
+  cancelReason  String?
+  deliveredAt   DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   events        JobEvent[]
   trackingLinks TrackingLink[]

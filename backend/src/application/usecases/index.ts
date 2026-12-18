@@ -28,7 +28,8 @@ import {
   ResolveDispute,
   VerifyDeliveryPin,
 } from "./lifecycle";
-import { HoldPayment, RefundPayment, ReleasePayment } from "./payments";
+import { HoldPayment, RefundPayment, ReleasePayment, RetryFailedRefunds } from "./payments";
+import { AddCircleMember, AddFavouriteRunner, CreateCircle, ListFavouriteRunners, ListMyCircles, RemoveCircleMember, RemoveFavouriteRunner } from "./social";
 import { GetJob, GetJobEvents, ListMyJobs } from "./queries";
 import { GetQuote, RequestErrand } from "./requestErrand";
 import { GetRunnerProfile, SetRunnerOnline, UpdateRunnerLocation } from "./runners";
@@ -79,6 +80,14 @@ export function buildUseCases(deps: AppDeps) {
     holdPayment: new HoldPayment(deps),
     releasePayment: new ReleasePayment(deps),
     refundPayment: new RefundPayment(deps),
+    retryFailedRefunds: new RetryFailedRefunds(deps),
+    addFavouriteRunner: new AddFavouriteRunner(deps),
+    removeFavouriteRunner: new RemoveFavouriteRunner(deps),
+    listFavouriteRunners: new ListFavouriteRunners(deps),
+    createCircle: new CreateCircle(deps),
+    listMyCircles: new ListMyCircles(deps),
+    addCircleMember: new AddCircleMember(deps),
+    removeCircleMember: new RemoveCircleMember(deps),
     getJob: new GetJob(deps),
     getJobEvents: new GetJobEvents(deps),
     listMyJobs: new ListMyJobs(deps),

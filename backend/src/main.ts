@@ -4,6 +4,7 @@ import type { AppDeps } from "./application/deps";
 import { buildUseCases } from "./application/usecases";
 import { LocalDiskFileStorage } from "./infrastructure/adapters/fileStorage";
 import { MockKycProvider, MockPaymentProvider, MockSmsProvider, MockWhatsAppProvider } from "./infrastructure/adapters/mocks";
+import { DarajaPaymentProvider } from "./infrastructure/adapters/daraja";
 import { MpesaPaymentProvider } from "./infrastructure/adapters/mpesa";
 import { loadConfig } from "./infrastructure/config";
 import { startDispatchWorker } from "./infrastructure/dispatchWorker";
@@ -29,7 +30,16 @@ async function main() {
   const tokens = new JwtTokenService(config.JWT_SECRET);
 
   const payments =
-    config.PAYMENT_PROVIDER === "mpesa"
+    config.PAYMENT_PROVIDER === "daraja"
+      ? new DarajaPaymentProvider({
+          env: config.DARAJA_ENV,
+          consumerKey: config.DARAJA_CONSUMER_KEY!,
+          consumerSecret: config.DARAJA_CONSUMER_SECRET!,
+          shortCode: config.DARAJA_SHORT_CODE!,
+          passkey: config.DARAJA_PASSKEY!,
+          callbackUrl: config.DARAJA_CALLBACK_URL!,
+        })
+      : config.PAYMENT_PROVIDER === "mpesa"
       ? new MpesaPaymentProvider({
           consumerKey: config.MPESA_CONSUMER_KEY ?? "",
           consumerSecret: config.MPESA_CONSUMER_SECRET ?? "",
@@ -71,7 +81,7 @@ async function main() {
   });
 
   // Background worker: expires job offers after 3 minutes and moves the job to the next nearest runner.
-  const stopWorker = startDispatchWorker(() => useCases.dispatchPendingJobs.execute(), config.DISPATCH_INTERVAL_SECONDS, {
+  const stopWorker = startDispatchWorker(async () => (await useCases.dispatchPendingJobs.execute()) + (await useCases.retryFailedRefunds.execute()), config.DISPATCH_INTERVAL_SECONDS, {
     info: (m) => app.log.info(m),
     error: (e, m) => app.log.error(e, m),
   });

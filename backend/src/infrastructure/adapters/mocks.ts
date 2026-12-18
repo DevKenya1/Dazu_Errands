@@ -23,6 +23,8 @@ export class MockPaymentProvider implements PaymentProvider, PaymentDemoControl 
   readonly payments = new Map<string, PaymentResult & PaymentRequest>();
   /** Set to make the next payment fail. */
   failNext = false;
+  /** Set to make refunds throw (to test the retry worker). */
+  failRefunds = false;
 
   constructor(private readonly mode: "auto" | "manual" = "auto") {}
 
@@ -48,6 +50,7 @@ export class MockPaymentProvider implements PaymentProvider, PaymentDemoControl 
   }
 
   async refund(providerRef: string, amountKes: number): Promise<PaymentResult> {
+    if (this.failRefunds) throw new Error("Mock provider: refund failed");
     const p = this.payments.get(providerRef);
     if (!p) return { providerRef, status: "REFUNDED" }; // forgotten after a restart: the ledger is the record
     if (p.status !== "SUCCEEDED") throw new Error(`Payment ${providerRef} cannot be refunded`);

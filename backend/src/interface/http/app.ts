@@ -14,6 +14,7 @@ import { adminRoutes } from "./routes/admin";
 import { customerRoutes } from "./routes/customer";
 import { jobRoutes } from "./routes/jobs";
 import { runnerRoutes, safetyRoutes } from "./routes/runnersAndSafety";
+import { socialRoutes } from "./routes/social";
 import { systemRoutes } from "./routes/system";
 
 export interface HttpDeps {
@@ -65,7 +66,7 @@ export async function buildApp(deps: HttpDeps) {
       servers: [{ url: "/" }],
       components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } } },
       tags: [
-        { name: "system" }, { name: "auth" }, { name: "jobs" }, { name: "payments" }, { name: "public" }, { name: "files" }, { name: "runners" }, { name: "safety" }, { name: "admin" },
+        { name: "system" }, { name: "auth" }, { name: "jobs" }, { name: "payments" }, { name: "public" }, { name: "files" }, { name: "runners" }, { name: "safety" }, { name: "admin" }, { name: "customer extras" },
       ],
     },
     transform: jsonSchemaTransform,
@@ -88,6 +89,7 @@ export async function buildApp(deps: HttpDeps) {
       await v1.register(jobRoutes(ctx));
       await v1.register(customerRoutes(ctx));
       await v1.register(adminRoutes(ctx));
+      await v1.register(socialRoutes(ctx));
       await v1.register(runnerRoutes(ctx));
       await v1.register(safetyRoutes(ctx));
       v1.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());

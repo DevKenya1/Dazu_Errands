@@ -20,6 +20,18 @@ const ConfigSchema = z.object({
   MPESA_SHORT_CODE: z.string().optional(),
   MPESA_PASSKEY: z.string().optional(),
   MPESA_CALLBACK_URL: z.string().optional(),
+  // Daraja (M-Pesa) sandbox. Only used when PAYMENT_PROVIDER=daraja. Never commit real values.
+  DARAJA_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
+  DARAJA_CONSUMER_KEY: z.string().optional(),
+  DARAJA_CONSUMER_SECRET: z.string().optional(),
+  DARAJA_SHORT_CODE: z.string().optional(),
+  DARAJA_PASSKEY: z.string().optional(),
+  DARAJA_CALLBACK_URL: z.string().optional(),
+}).superRefine((c, ctx) => {
+  if (c.PAYMENT_PROVIDER !== "daraja") return;
+  for (const key of ["DARAJA_CONSUMER_KEY", "DARAJA_CONSUMER_SECRET", "DARAJA_SHORT_CODE", "DARAJA_PASSKEY", "DARAJA_CALLBACK_URL"] as const) {
+    if (!c[key]) ctx.addIssue({ code: "custom", path: [key], message: `${key} is required when PAYMENT_PROVIDER=daraja` });
+  }
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

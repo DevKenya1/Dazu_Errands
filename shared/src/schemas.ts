@@ -404,3 +404,23 @@ export const ResolveComplaintBodySchema = z.object({
 export type ResolveComplaintBody = z.input<typeof ResolveComplaintBodySchema>;
 
 export const AdminJobsQuerySchema = z.object({ scope: z.enum(["active", "disputed", "all"]).default("active") });
+
+// ---------- Favourites and household circles ----------
+
+export const FavouriteRunnerDtoSchema = z.object({ runnerId: z.string(), name: z.string(), tier: z.number().int() });
+export type FavouriteRunnerDto = z.infer<typeof FavouriteRunnerDtoSchema>;
+export const FavouriteListSchema = z.object({ favourites: z.array(FavouriteRunnerDtoSchema) });
+export const AddFavouriteBodySchema = z.object({ runnerId: z.string() });
+
+export const CircleMemberDtoSchema = z.object({ userId: z.string(), name: z.string(), phone: z.string(), relation: z.string().nullable() });
+export const CircleDtoSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  ownerId: z.string(),
+  members: z.array(CircleMemberDtoSchema),
+});
+export type CircleDto = z.infer<typeof CircleDtoSchema>;
+export const CircleListSchema = z.object({ circles: z.array(CircleDtoSchema) });
+export const CreateCircleBodySchema = z.object({ name: z.string().trim().min(2).max(60) });
+export const AddCircleMemberBodySchema = z.object({ phone: PhoneSchema, relation: z.string().trim().max(40).optional() });
+export type AddCircleMemberBody = z.input<typeof AddCircleMemberBodySchema>;

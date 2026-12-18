@@ -50,6 +50,8 @@ export interface Job {
   offerExpiresAt: Date | null;
   attemptedRunnerIds: string[];
   paymentRef: string | null;
+  /** The ledger refund is done, but telling the payment provider failed; a worker retries. */
+  refundPending: boolean;
   cancelReason: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -132,6 +134,20 @@ export interface Verification {
   reviewedById: string | null;
   reviewedAt: Date | null;
   createdAt: Date;
+}
+
+export interface CircleMember {
+  userId: string;
+  name: string;
+  phone: string;
+  relation: string | null;
+}
+
+export interface Circle {
+  id: string;
+  name: string;
+  ownerId: string;
+  members: CircleMember[];
 }
 
 export interface JobEvent {

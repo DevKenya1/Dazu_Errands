@@ -5,7 +5,7 @@ import type {
   Repositories,
   UnitOfWork,
 } from "../../application/ports/repositories";
-import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User, Verification } from "../../domain/entities";
+import type { Address, Circle, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User, Verification } from "../../domain/entities";
 import type { JobPatch } from "../../domain/jobStateMachine";
 import type { Posting } from "../../domain/ledger";
 
@@ -24,6 +24,8 @@ export interface MemoryState {
   ledger: Posting[];
   panics: PanicAlert[];
   otps: Map<string, OtpRecord>;
+  favourites: { customerId: string; runnerId: string }[];
+  circles: Map<string, { id: string; name: string; ownerId: string; members: { userId: string; relation: string | null }[] }>;
   verifications: Map<string, Verification>;
   /** When each ledger posting was written (parallel to `ledger`). */
   ledgerTimes: Date[];
@@ -45,6 +47,8 @@ export const emptyState = (): MemoryState => ({
   ledger: [],
   panics: [],
   otps: new Map(),
+  favourites: [],
+  circles: new Map(),
   verifications: new Map(),
   ledgerTimes: [],
   intents: new Map(),
@@ -64,7 +68,36 @@ function reposFor(s: MemoryState): Repositories {
   const listJobs = (pred: (j: Job) => boolean) =>
     [...s.jobs.values()].map(hydrate).filter(pred).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
+  const circleView = (c: NonNullable<ReturnType<typeof s.circles.get>>): Circle => ({
+    id: c.id,
+    name: c.name,
+    ownerId: c.ownerId,
+    members: c.members.map((m) => ({ userId: m.userId, relation: m.relation, name: s.users.get(m.userId)?.name ?? "?", phone: s.users.get(m.userId)?.phone ?? "" })),
+  });
+
   return {
+    favourites: {
+      async add(customerId, runnerId) {
+        if (!s.favourites.some((f) => f.customerId === customerId && f.runnerId === runnerId)) s.favourites.push({ customerId, runnerId });
+      },
+      async remove(customerId, runnerId) { s.favourites = s.favourites.filter((f) => !(f.customerId === customerId && f.runnerId === runnerId)); },
+      async list(customerId) { return s.favourites.filter((f) => f.customerId === customerId).map((f) => f.runnerId).reverse(); },
+    },
+    circles: {
+      async create(c) {
+        s.circles.set(c.id, { ...c, members: [{ userId: c.ownerId, relation: "me" }] });
+        return circleView(s.circles.get(c.id)!);
+      },
+      async listForUser(userId) {
+        return [...s.circles.values()].filter((c) => c.ownerId === userId || c.members.some((m) => m.userId === userId)).map(circleView);
+      },
+      async findById(id) { const c = s.circles.get(id); return c ? circleView(c) : null; },
+      async addMember(m) { s.circles.get(m.circleId)!.members.push({ userId: m.userId, relation: m.relation }); },
+      async removeMember(circleId, userId) {
+        const c = s.circles.get(circleId);
+        if (c) c.members = c.members.filter((m) => m.userId !== userId);
+      },
+    },
     verifications: {
       async create(v) {
         const row: Verification = { ...v, status: "PENDING", notes: null, reviewedById: null, reviewedAt: null, createdAt: new Date(++s.seq) };
@@ -204,7 +237,7 @@ function reposFor(s: MemoryState): Repositories {
           status: "REQUESTED", pickupAddressId: j.pickupAddressId, dropoffAddressId: j.dropoffAddressId,
           distanceKm: j.distanceKm, priceKes: j.priceKes, platformFeeKes: j.platformFeeKes, declaredValueKes: j.declaredValueKes,
           receiverPin: j.receiverPin, pinAttempts: 0, offeredRunnerId: null, offerExpiresAt: null, attemptedRunnerIds: [],
-          paymentRef: j.paymentRef, cancelReason: null, createdAt: now, updatedAt: now,
+          paymentRef: j.paymentRef, refundPending: false, cancelReason: null, createdAt: now, updatedAt: now,
         });
         return hydrate(s.jobs.get(j.id)!);
       },
@@ -229,6 +262,11 @@ function reposFor(s: MemoryState): Repositories {
         s.jobs.set(id, { ...row, ...patch, updatedAt: new Date() });
         return true;
       },
+      async setRefundPending(id, pending) {
+        const row = s.jobs.get(id);
+        if (row) s.jobs.set(id, { ...row, refundPending: pending });
+      },
+      async listRefundPending() { return listJobs((j) => j.refundPending); },
       async addEvent(e: NewJobEvent) {
         s.events.push({ id: `evt_${++s.seq}`, jobId: e.jobId, action: e.action, fromStatus: e.fromStatus, toStatus: e.toStatus, actorRole: e.actorRole, actorId: e.actorId, metadata: e.metadata, createdAt: e.at });
       },

@@ -1,7 +1,9 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type {
   AddressRepository,
+  CircleRepository,
   ComplaintRepository,
+  FavouriteRepository,
   FileRepository,
   JobRepository,
   LedgerRepository,
@@ -19,7 +21,7 @@ import type {
   VerificationRepository,
   UserRepository,
 } from "../../application/ports/repositories";
-import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User, Verification } from "../../domain/entities";
+import type { Address, Circle, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User, Verification } from "../../domain/entities";
 import type { RunnerCandidate } from "../../domain/dispatch";
 import type { JobPatch } from "../../domain/jobStateMachine";
 import type { Posting } from "../../domain/ledger";
@@ -81,6 +83,7 @@ const toJob = (j: JobRow): Job => ({
   offerExpiresAt: j.offerExpiresAt,
   attemptedRunnerIds: j.attemptedRunnerIds,
   paymentRef: j.paymentRef,
+  refundPending: j.refundPending,
   cancelReason: j.cancelReason,
   createdAt: j.createdAt,
   updatedAt: j.updatedAt,
@@ -182,6 +185,12 @@ class PrismaJobs implements JobRepository {
   async update(id: string, expectedStatus: Job["status"], patch: JobPatch) {
     const res = await this.db.job.updateMany({ where: { id, status: expectedStatus }, data: patch });
     return res.count === 1;
+  }
+  async setRefundPending(id: string, pending: boolean) {
+    await this.db.job.update({ where: { id }, data: { refundPending: pending } });
+  }
+  listRefundPending() {
+    return this.list({ refundPending: true });
   }
   async addEvent(e: NewJobEvent) {
     await this.db.jobEvent.create({
@@ -376,8 +385,49 @@ class PrismaComplaints implements ComplaintRepository {
   }
 }
 
+class PrismaFavourites implements FavouriteRepository {
+  constructor(private db: Db) {}
+  async add(customerId: string, runnerId: string) {
+    await this.db.favouriteRunner.upsert({ where: { customerId_runnerId: { customerId, runnerId } }, update: {}, create: { customerId, runnerId } });
+  }
+  async remove(customerId: string, runnerId: string) {
+    await this.db.favouriteRunner.deleteMany({ where: { customerId, runnerId } });
+  }
+  async list(customerId: string) {
+    return (await this.db.favouriteRunner.findMany({ where: { customerId }, orderBy: { createdAt: "desc" } })).map((f) => f.runnerId);
+  }
+}
+
+class PrismaCircles implements CircleRepository {
+  constructor(private db: Db) {}
+  private static readonly include = { members: { include: { user: true }, orderBy: { joinedAt: "asc" } } } as const;
+  private map(c: Prisma.HouseholdCircleGetPayload<{ include: typeof PrismaCircles.include }>): Circle {
+    return { id: c.id, name: c.name, ownerId: c.ownerId, members: c.members.map((m) => ({ userId: m.userId, name: m.user.name, phone: m.user.phone, relation: m.relation })) };
+  }
+  async create(c: { id: string; name: string; ownerId: string }) {
+    const row = await this.db.householdCircle.create({ data: { ...c, members: { create: [{ userId: c.ownerId, relation: "me" }] } }, include: PrismaCircles.include });
+    return this.map(row);
+  }
+  async listForUser(userId: string) {
+    const rows = await this.db.householdCircle.findMany({ where: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] }, include: PrismaCircles.include, orderBy: { createdAt: "asc" } });
+    return rows.map((r) => this.map(r));
+  }
+  async findById(id: string) {
+    const row = await this.db.householdCircle.findUnique({ where: { id }, include: PrismaCircles.include });
+    return row && this.map(row);
+  }
+  async addMember(m: { circleId: string; userId: string; relation: string | null }) {
+    await this.db.householdMember.create({ data: m });
+  }
+  async removeMember(circleId: string, userId: string) {
+    await this.db.householdMember.deleteMany({ where: { circleId, userId } });
+  }
+}
+
 function repositoriesFor(db: Db): Repositories {
   return {
+    favourites: new PrismaFavourites(db),
+    circles: new PrismaCircles(db),
     verifications: new PrismaVerifications(db),
     payments: new PrismaPayments(db),
     tracking: new PrismaTracking(db),

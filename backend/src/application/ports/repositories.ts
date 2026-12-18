@@ -1,5 +1,5 @@
 import type { ActorRole, JobStatus, Role } from "../../domain/constants";
-import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User, Verification } from "../../domain/entities";
+import type { Address, Circle, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User, Verification } from "../../domain/entities";
 import type { RunnerCandidate } from "../../domain/dispatch";
 import type { Posting } from "../../domain/ledger";
 import type { JobPatch } from "../../domain/jobStateMachine";
@@ -90,6 +90,8 @@ export interface JobRepository {
   listForAdmin(scope: "active" | "disputed" | "all", limit: number): Promise<Job[]>;
   /** Optimistic update: applies the patch only if the job is still in `expectedStatus`. Returns false if not. */
   update(id: string, expectedStatus: JobStatus, patch: JobPatch): Promise<boolean>;
+  setRefundPending(id: string, pending: boolean): Promise<void>;
+  listRefundPending(): Promise<Job[]>;
   addEvent(event: NewJobEvent): Promise<void>;
   listEvents(jobId: string): Promise<JobEvent[]>;
 }
@@ -168,7 +170,24 @@ export interface ComplaintRepository {
   resolve(id: string, patch: { status: Complaint["status"]; resolution: string | null; at: Date }): Promise<Complaint>;
 }
 
+export interface FavouriteRepository {
+  add(customerId: string, runnerId: string): Promise<void>;
+  remove(customerId: string, runnerId: string): Promise<void>;
+  list(customerId: string): Promise<string[]>;
+}
+
+export interface CircleRepository {
+  create(c: { id: string; name: string; ownerId: string }): Promise<Circle>;
+  /** Circles the user owns or belongs to. */
+  listForUser(userId: string): Promise<Circle[]>;
+  findById(id: string): Promise<Circle | null>;
+  addMember(m: { circleId: string; userId: string; relation: string | null }): Promise<void>;
+  removeMember(circleId: string, userId: string): Promise<void>;
+}
+
 export interface Repositories {
+  favourites: FavouriteRepository;
+  circles: CircleRepository;
   verifications: VerificationRepository;
   payments: PaymentIntentRepository;
   tracking: TrackingLinkRepository;
