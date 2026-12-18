@@ -1,0 +1,76 @@
+import cors from "@fastify/cors";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
+import Fastify from "fastify";
+import { jsonSchemaTransform, serializerCompiler, validatorCompiler } from "fastify-type-provider-zod";
+import { API_PREFIX } from "@dazu/shared";
+import type { TokenService, EventBus } from "../../application/ports/providers";
+import type { UseCases } from "../../application/usecases";
+import { makeAuth } from "./auth";
+import type { RouteContext } from "./context";
+import { registerErrorHandling } from "./errors";
+import { jobRoutes } from "./routes/jobs";
+import { runnerRoutes, safetyRoutes } from "./routes/runnersAndSafety";
+import { systemRoutes } from "./routes/system";
+
+export interface HttpDeps {
+  useCases: UseCases;
+  tokens: TokenService;
+  events: EventBus;
+  checkDatabase?: RouteContext["checkDatabase"];
+  corsOrigins?: string[];
+  version?: string;
+  logger?: boolean;
+}
+
+/** Builds the Fastify app. Thin on purpose: parse input, call a use case, shape the output. */
+export async function buildApp(deps: HttpDeps) {
+  const app = Fastify({ logger: deps.logger ?? false });
+  const corsOrigins = deps.corsOrigins ?? ["http://localhost:3000"];
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  registerErrorHandling(app);
+
+  await app.register(cors, { origin: corsOrigins, methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"] });
+
+  await app.register(swagger, {
+    openapi: {
+      openapi: "3.0.3",
+      info: {
+        title: "Dazu Errands API",
+        version: deps.version ?? "0.2.0",
+        description: "Trusted errands and deliveries in Nairobi. Amounts are whole KES; phones are +254.",
+      },
+      servers: [{ url: "/" }],
+      components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } } },
+      tags: [
+        { name: "system" }, { name: "auth" }, { name: "jobs" }, { name: "runners" }, { name: "safety" },
+      ],
+    },
+    transform: jsonSchemaTransform,
+  });
+  await app.register(swaggerUi, { routePrefix: `${API_PREFIX}/docs` });
+
+  const ctx: RouteContext = {
+    useCases: deps.useCases,
+    auth: makeAuth(deps.tokens),
+    events: deps.events,
+    checkDatabase: deps.checkDatabase ?? (async () => "not_checked"),
+    corsOrigins,
+    version: deps.version ?? "0.2.0",
+  };
+
+  await app.register(
+    async (v1) => {
+      await v1.register(systemRoutes(ctx));
+      await v1.register(jobRoutes(ctx));
+      await v1.register(runnerRoutes(ctx));
+      await v1.register(safetyRoutes(ctx));
+      v1.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
+    },
+    { prefix: API_PREFIX },
+  );
+
+  return app;
+}

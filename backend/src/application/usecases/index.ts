@@ -1,0 +1,51 @@
+import type { AppDeps } from "../deps";
+import { GetMe, RequestOtp, VerifyOtp } from "./auth";
+import { DispatchPendingJobs, OfferJob } from "./dispatch";
+import {
+  AcceptJob,
+  AdvanceJobStatus,
+  CancelJob,
+  CompleteJob,
+  DeclineJob,
+  DisputeJob,
+  ResolveDispute,
+  VerifyDeliveryPin,
+} from "./lifecycle";
+import { HoldPayment, RefundPayment, ReleasePayment } from "./payments";
+import { GetJob, GetJobEvents, ListMyJobs } from "./queries";
+import { GetQuote, RequestErrand } from "./requestErrand";
+import { GetRunnerProfile, SetRunnerOnline, UpdateRunnerLocation } from "./runners";
+import { RaisePanicAlert } from "./safety";
+
+/** Every use case, constructed once. The HTTP layer calls these and nothing else in the application. */
+export function buildUseCases(deps: AppDeps) {
+  return {
+    requestOtp: new RequestOtp(deps),
+    verifyOtp: new VerifyOtp(deps),
+    getMe: new GetMe(deps),
+    getQuote: new GetQuote(),
+    requestErrand: new RequestErrand(deps),
+    offerJob: new OfferJob(deps),
+    dispatchPendingJobs: new DispatchPendingJobs(deps),
+    acceptJob: new AcceptJob(deps),
+    declineJob: new DeclineJob(deps),
+    advanceJobStatus: new AdvanceJobStatus(deps),
+    verifyDeliveryPin: new VerifyDeliveryPin(deps),
+    completeJob: new CompleteJob(deps),
+    cancelJob: new CancelJob(deps),
+    disputeJob: new DisputeJob(deps),
+    resolveDispute: new ResolveDispute(deps),
+    holdPayment: new HoldPayment(deps),
+    releasePayment: new ReleasePayment(deps),
+    refundPayment: new RefundPayment(deps),
+    getJob: new GetJob(deps),
+    getJobEvents: new GetJobEvents(deps),
+    listMyJobs: new ListMyJobs(deps),
+    getRunnerProfile: new GetRunnerProfile(deps),
+    setRunnerOnline: new SetRunnerOnline(deps),
+    updateRunnerLocation: new UpdateRunnerLocation(deps),
+    raisePanicAlert: new RaisePanicAlert(deps),
+  };
+}
+
+export type UseCases = ReturnType<typeof buildUseCases>;

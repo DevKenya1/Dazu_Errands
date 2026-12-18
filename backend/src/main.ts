@@ -1,0 +1,85 @@
+import { existsSync } from "node:fs";
+import { PrismaClient } from "@prisma/client";
+import type { AppDeps } from "./application/deps";
+import { buildUseCases } from "./application/usecases";
+import { MockKycProvider, MockPaymentProvider, MockSmsProvider, MockWhatsAppProvider } from "./infrastructure/adapters/mocks";
+import { MpesaPaymentProvider } from "./infrastructure/adapters/mpesa";
+import { loadConfig } from "./infrastructure/config";
+import { PrismaUnitOfWork } from "./infrastructure/prisma/repositories";
+import { CryptoIdGenerator, InMemoryEventBus, JwtTokenService, SystemClock } from "./infrastructure/services";
+import { buildApp } from "./interface/http/app";
+
+/**
+ * Composition root: the only file that knows about every layer.
+ * It picks the concrete classes (Prisma, mock providers, JWT) and hands them to the use cases.
+ */
+async function main() {
+  if (existsSync(".env")) process.loadEnvFile(".env");
+  const config = loadConfig();
+
+  const prisma = new PrismaClient();
+  const events = new InMemoryEventBus();
+  const tokens = new JwtTokenService(config.JWT_SECRET);
+
+  const payments =
+    config.PAYMENT_PROVIDER === "mpesa"
+      ? new MpesaPaymentProvider({
+          consumerKey: config.MPESA_CONSUMER_KEY ?? "",
+          consumerSecret: config.MPESA_CONSUMER_SECRET ?? "",
+          shortCode: config.MPESA_SHORT_CODE ?? "",
+          passkey: config.MPESA_PASSKEY ?? "",
+          callbackUrl: config.MPESA_CALLBACK_URL ?? "",
+        })
+      : new MockPaymentProvider();
+
+  const deps: AppDeps = {
+    uow: new PrismaUnitOfWork(prisma),
+    clock: new SystemClock(),
+    ids: new CryptoIdGenerator(),
+    events,
+    tokens,
+    payments,
+    sms: new MockSmsProvider(true), // prints login codes to this console
+    whatsapp: new MockWhatsAppProvider(),
+    kyc: new MockKycProvider(),
+  };
+  const useCases = buildUseCases(deps);
+
+  const app = await buildApp({
+    useCases,
+    tokens,
+    events,
+    corsOrigins: config.CORS_ORIGINS.split(",").map((s) => s.trim()),
+    logger: config.NODE_ENV !== "test",
+    checkDatabase: () =>
+      prisma.$queryRaw`SELECT 1`.then(
+        () => "up" as const,
+        () => "down" as const,
+      ),
+  });
+
+  // Timer: expire stale offers and move jobs to the next runner.
+  let timer: NodeJS.Timeout | undefined;
+  if (config.DISPATCH_INTERVAL_SECONDS > 0) {
+    timer = setInterval(() => {
+      useCases.dispatchPendingJobs.execute().catch((e) => app.log.error(e, "Dispatch timer failed"));
+    }, config.DISPATCH_INTERVAL_SECONDS * 1000);
+  }
+
+  const shutdown = async () => {
+    if (timer) clearInterval(timer);
+    await app.close();
+    await prisma.$disconnect();
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+
+  await app.listen({ port: config.PORT, host: config.HOST });
+  console.log(`Dazu API ready: http://localhost:${config.PORT}/api/v1/health  (docs: /api/v1/docs)`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
