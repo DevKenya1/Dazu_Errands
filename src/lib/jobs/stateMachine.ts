@@ -184,14 +184,6 @@ export function verifyPin(expected: string, supplied: string): boolean {
 
 // ---------- transition() ----------
 
-const RUNNER_ACTIONS: ReadonlySet<JobActionType> = new Set([
-  "ARRIVE_PICKUP",
-  "CONFIRM_PICKUP",
-  "START_TRANSIT",
-  "ARRIVE_DROPOFF",
-  "DELIVER",
-]);
-
 function fail(code: TransitionErrorCode, message: string): TransitionResult {
   return { ok: false, code, message };
 }

@@ -273,7 +273,7 @@ describe("receiver PIN", () => {
 
 describe("tier restrictions at offer time", () => {
   const highValue = job({ declaredValueKes: 25_000 });
-  const offer = (tier: number, j = highValue): JobAction => ({ type: "OFFER", runnerId: "run9", runnerTier: tier });
+  const offer = (tier: number): JobAction => ({ type: "OFFER", runnerId: "run9", runnerTier: tier });
 
   it("high-value jobs can only be offered to tier 3", () => {
     for (const tier of [0, 1, 2]) {
@@ -301,7 +301,7 @@ describe("tier restrictions at offer time", () => {
 
   it("a runner who was already offered the job cannot be offered it again", () => {
     const j = job({ attemptedRunnerIds: ["run9"] });
-    expect(transition(j, offer(3, j), SYSTEM, NOW)).toMatchObject({ code: "RUNNER_NOT_ELIGIBLE" });
+    expect(transition(j, offer(3), SYSTEM, NOW)).toMatchObject({ code: "RUNNER_NOT_ELIGIBLE" });
   });
 });
 
