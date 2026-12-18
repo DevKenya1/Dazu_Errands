@@ -173,6 +173,12 @@ class PrismaJobs implements JobRepository {
   listAwaitingRunner() {
     return this.list({ status: { in: ["REQUESTED", "OFFERED"] } });
   }
+  async listForAdmin(scope: "active" | "disputed" | "all", limit: number) {
+    const where: Prisma.JobWhereInput =
+      scope === "active" ? { status: { notIn: ["COMPLETED", "CANCELLED"] } } : scope === "disputed" ? { status: "DISPUTED" } : {};
+    const rows = await this.db.job.findMany({ where, include: withAddresses, orderBy: { createdAt: "desc" }, take: limit });
+    return rows.map(toJob);
+  }
   async update(id: string, expectedStatus: Job["status"], patch: JobPatch) {
     const res = await this.db.job.updateMany({ where: { id, status: expectedStatus }, data: patch });
     return res.count === 1;
@@ -222,11 +228,21 @@ class PrismaLedger implements LedgerRepository {
 
 class PrismaPanic implements PanicRepository {
   constructor(private db: Db) {}
+  private map(r: Prisma.PanicAlertGetPayload<object>): PanicAlert {
+    return { id: r.id, userId: r.userId, jobId: r.jobId, lat: numOrNull(r.lat), lng: numOrNull(r.lng), status: r.status, createdAt: r.createdAt, acknowledgedAt: r.acknowledgedAt, resolvedAt: r.resolvedAt };
+  }
   async create(a: { id: string; userId: string; jobId: string | null; lat: number | null; lng: number | null; at: Date }): Promise<PanicAlert> {
-    const r = await this.db.panicAlert.create({
-      data: { id: a.id, userId: a.userId, jobId: a.jobId, lat: a.lat, lng: a.lng, createdAt: a.at },
-    });
-    return { id: r.id, userId: r.userId, jobId: r.jobId, lat: numOrNull(r.lat), lng: numOrNull(r.lng), status: r.status, createdAt: r.createdAt };
+    return this.map(await this.db.panicAlert.create({ data: { id: a.id, userId: a.userId, jobId: a.jobId, lat: a.lat, lng: a.lng, createdAt: a.at } }));
+  }
+  async findById(id: string) {
+    const r = await this.db.panicAlert.findUnique({ where: { id } });
+    return r && this.map(r);
+  }
+  async list(status?: PanicAlert["status"][]) {
+    return (await this.db.panicAlert.findMany({ where: status ? { status: { in: status } } : {}, orderBy: { createdAt: "desc" }, take: 100 })).map((r) => this.map(r));
+  }
+  async update(id: string, patch: { status: PanicAlert["status"]; acknowledgedAt?: Date; resolvedAt?: Date }) {
+    return this.map(await this.db.panicAlert.update({ where: { id }, data: patch }));
   }
 }
 

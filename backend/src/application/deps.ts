@@ -1,6 +1,7 @@
 import type {
   Clock,
   EventBus,
+  DemoData,
   FileStorage,
   IdGenerator,
   KycProvider,
@@ -32,4 +33,6 @@ export interface AppDeps {
   files: FileStorage;
   /** Present only with the mock payment provider; used by the demo panel when DEMO_MODE is on. */
   paymentDemo?: PaymentDemoControl;
+  /** Present only when DEMO_MODE is on. */
+  demoData?: DemoData;
 }

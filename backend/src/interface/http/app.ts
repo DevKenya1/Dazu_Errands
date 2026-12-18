@@ -10,6 +10,7 @@ import type { UseCases } from "../../application/usecases";
 import { makeAuth } from "./auth";
 import type { RouteContext } from "./context";
 import { registerErrorHandling } from "./errors";
+import { adminRoutes } from "./routes/admin";
 import { customerRoutes } from "./routes/customer";
 import { jobRoutes } from "./routes/jobs";
 import { runnerRoutes, safetyRoutes } from "./routes/runnersAndSafety";
@@ -64,7 +65,7 @@ export async function buildApp(deps: HttpDeps) {
       servers: [{ url: "/" }],
       components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } } },
       tags: [
-        { name: "system" }, { name: "auth" }, { name: "jobs" }, { name: "payments" }, { name: "public" }, { name: "files" }, { name: "runners" }, { name: "safety" },
+        { name: "system" }, { name: "auth" }, { name: "jobs" }, { name: "payments" }, { name: "public" }, { name: "files" }, { name: "runners" }, { name: "safety" }, { name: "admin" },
       ],
     },
     transform: jsonSchemaTransform,
@@ -86,6 +87,7 @@ export async function buildApp(deps: HttpDeps) {
       await v1.register(systemRoutes(ctx));
       await v1.register(jobRoutes(ctx));
       await v1.register(customerRoutes(ctx));
+      await v1.register(adminRoutes(ctx));
       await v1.register(runnerRoutes(ctx));
       await v1.register(safetyRoutes(ctx));
       v1.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());

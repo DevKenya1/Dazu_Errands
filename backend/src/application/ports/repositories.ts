@@ -86,6 +86,8 @@ export interface JobRepository {
   listActiveForRunner(runnerId: string): Promise<Job[]>;
   /** Jobs that need dispatching: REQUESTED, or OFFERED (the offer may have expired). */
   listAwaitingRunner(): Promise<Job[]>;
+  /** Admin views. `active` = not finished yet; `disputed`; `all` = most recent first (limited). */
+  listForAdmin(scope: "active" | "disputed" | "all", limit: number): Promise<Job[]>;
   /** Optimistic update: applies the patch only if the job is still in `expectedStatus`. Returns false if not. */
   update(id: string, expectedStatus: JobStatus, patch: JobPatch): Promise<boolean>;
   addEvent(event: NewJobEvent): Promise<void>;
@@ -107,6 +109,10 @@ export interface LedgerRepository {
 
 export interface PanicRepository {
   create(alert: { id: string; userId: string; jobId: string | null; lat: number | null; lng: number | null; at: Date }): Promise<PanicAlert>;
+  findById(id: string): Promise<PanicAlert | null>;
+  /** Newest first. Without a filter, everything. */
+  list(status?: PanicAlert["status"][]): Promise<PanicAlert[]>;
+  update(id: string, patch: { status: PanicAlert["status"]; acknowledgedAt?: Date; resolvedAt?: Date }): Promise<PanicAlert>;
 }
 
 export interface OtpRecord {

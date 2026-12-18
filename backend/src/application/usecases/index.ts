@@ -4,6 +4,17 @@ import { GetPaymentIntent, SimulatePayment, StartCheckout } from "./checkout";
 import { DescribeJobs } from "./describe";
 import { FileComplaint, RateJob } from "./feedback";
 import { AttachJobPhoto, GetFile, UploadFile } from "./files";
+import {
+  ListAdminJobs,
+  ListComplaints,
+  ListPanicAlerts,
+  ListPendingVerifications,
+  ListRunners,
+  ResetDemoData,
+  ResolveComplaint,
+  ReviewVerification,
+  UpdatePanicAlert,
+} from "./admin";
 import { GetEarnings, ListMyVerifications, SubmitVerification } from "./verification";
 import { CreateTrackingLink, GetPublicTracking, RevokeTrackingLink } from "./tracking";
 import { DispatchPendingJobs, OfferJob } from "./dispatch";
@@ -35,6 +46,15 @@ export function buildUseCases(deps: AppDeps) {
     getPaymentIntent: new GetPaymentIntent(deps),
     simulatePayment: new SimulatePayment(deps),
     describeJobs: new DescribeJobs(deps),
+    listPendingVerifications: new ListPendingVerifications(deps),
+    reviewVerification: new ReviewVerification(deps),
+    listRunners: new ListRunners(deps),
+    listAdminJobs: new ListAdminJobs(deps),
+    listPanicAlerts: new ListPanicAlerts(deps),
+    updatePanicAlert: new UpdatePanicAlert(deps),
+    listComplaints: new ListComplaints(deps),
+    resolveComplaint: new ResolveComplaint(deps),
+    resetDemoData: new ResetDemoData(deps),
     submitVerification: new SubmitVerification(deps),
     listMyVerifications: new ListMyVerifications(deps),
     getEarnings: new GetEarnings(deps),

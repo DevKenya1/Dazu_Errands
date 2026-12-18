@@ -27,6 +27,11 @@ export interface PaymentDemoControl {
   resolve(providerRef: string, outcome: "approve" | "decline"): Promise<void>;
 }
 
+/** Wipes all data and re-creates the demo accounts. Only wired up (and only callable) in DEMO_MODE. */
+export interface DemoData {
+  reset(): Promise<void>;
+}
+
 // ---------- File storage ----------
 
 export interface FileStorage {

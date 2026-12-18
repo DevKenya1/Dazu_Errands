@@ -6,6 +6,7 @@ import { LocalDiskFileStorage } from "./infrastructure/adapters/fileStorage";
 import { MockKycProvider, MockPaymentProvider, MockSmsProvider, MockWhatsAppProvider } from "./infrastructure/adapters/mocks";
 import { MpesaPaymentProvider } from "./infrastructure/adapters/mpesa";
 import { loadConfig } from "./infrastructure/config";
+import { PrismaDemoData } from "./infrastructure/prisma/demoData";
 import { PrismaUnitOfWork } from "./infrastructure/prisma/repositories";
 import { CryptoIdGenerator, InMemoryEventBus, JwtTokenService, SystemClock } from "./infrastructure/services";
 import { buildApp } from "./interface/http/app";
@@ -50,6 +51,7 @@ async function main() {
     kyc: new MockKycProvider(),
     files: new LocalDiskFileStorage(config.UPLOAD_DIR),
     paymentDemo: payments instanceof MockPaymentProvider ? payments : undefined,
+    demoData: config.DEMO_MODE ? new PrismaDemoData(prisma) : undefined,
   };
   const useCases = buildUseCases(deps);
 

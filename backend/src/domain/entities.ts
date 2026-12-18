@@ -152,8 +152,10 @@ export interface PanicAlert {
   jobId: string | null;
   lat: number | null;
   lng: number | null;
-  status: string;
+  status: "ACTIVE" | "ACKNOWLEDGED" | "RESOLVED" | "FALSE_ALARM";
   createdAt: Date;
+  acknowledgedAt: Date | null;
+  resolvedAt: Date | null;
 }
 
 /** The slice of a Job the state machine needs. */

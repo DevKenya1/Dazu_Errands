@@ -349,3 +349,58 @@ export const JobStreamEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("panic"), jobId: z.string(), userId: z.string(), at: z.string() }),
 ]);
 export type JobStreamEvent = z.infer<typeof JobStreamEventSchema>;
+
+
+// ---------- Admin ----------
+
+export const AdminVerificationDtoSchema = VerificationDtoSchema.extend({
+  runner: z.object({ id: z.string(), name: z.string(), phone: z.string(), tier: z.number().int() }),
+});
+export type AdminVerificationDto = z.infer<typeof AdminVerificationDtoSchema>;
+export const AdminVerificationListSchema = z.object({ verifications: z.array(AdminVerificationDtoSchema) });
+
+export const ReviewVerificationBodySchema = z.object({
+  decision: z.enum(["APPROVED", "REJECTED"]),
+  notes: z.string().trim().max(300).optional(),
+});
+export type ReviewVerificationBody = z.input<typeof ReviewVerificationBodySchema>;
+export const ReviewResultSchema = z.object({ verification: AdminVerificationDtoSchema, tier: z.number().int().min(0).max(3) });
+export type ReviewResult = z.infer<typeof ReviewResultSchema>;
+
+export const AdminRunnerDtoSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  phone: z.string(),
+  tier: z.number().int(),
+  isOnline: z.boolean(),
+  lastLocation: LatLngSchema.nullable(),
+  lastLocationAt: z.string().nullable(),
+});
+export type AdminRunnerDto = z.infer<typeof AdminRunnerDtoSchema>;
+export const AdminRunnerListSchema = z.object({ runners: z.array(AdminRunnerDtoSchema) });
+
+export const PANIC_STATUSES = ["ACTIVE", "ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM"] as const;
+export const PanicStatusSchema = z.enum(PANIC_STATUSES);
+export const PanicAlertDtoSchema = z.object({
+  id: z.string(),
+  status: PanicStatusSchema,
+  user: z.object({ id: z.string(), name: z.string(), phone: z.string(), role: RoleSchema }),
+  jobId: z.string().nullable(),
+  location: LatLngSchema.nullable(),
+  createdAt: z.string(),
+  acknowledgedAt: z.string().nullable(),
+  resolvedAt: z.string().nullable(),
+});
+export type PanicAlertDto = z.infer<typeof PanicAlertDtoSchema>;
+export const PanicAlertListSchema = z.object({ alerts: z.array(PanicAlertDtoSchema) });
+export const PanicActionBodySchema = z.object({ status: z.enum(["ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM"]) });
+export type PanicActionBody = z.input<typeof PanicActionBodySchema>;
+
+export const ComplaintListSchema = z.object({ complaints: z.array(ComplaintDtoSchema) });
+export const ResolveComplaintBodySchema = z.object({
+  status: z.enum(["RESOLVED", "REJECTED"]),
+  resolution: z.string().trim().max(500).optional(),
+});
+export type ResolveComplaintBody = z.input<typeof ResolveComplaintBodySchema>;
+
+export const AdminJobsQuerySchema = z.object({ scope: z.enum(["active", "disputed", "all"]).default("active") });

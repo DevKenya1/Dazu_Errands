@@ -4,7 +4,7 @@ import type { Clock } from "../application/ports/providers";
 import { buildUseCases, type UseCases } from "../application/usecases";
 import { MemoryFileStorage } from "../infrastructure/adapters/fileStorage";
 import { MockKycProvider, MockPaymentProvider, MockSmsProvider, MockWhatsAppProvider } from "../infrastructure/adapters/mocks";
-import { InMemoryUnitOfWork } from "../infrastructure/memory/inMemory";
+import { InMemoryUnitOfWork, emptyState } from "../infrastructure/memory/inMemory";
 import { CryptoIdGenerator, InMemoryEventBus, JwtTokenService } from "../infrastructure/services";
 import { buildApp } from "../interface/http/app";
 
@@ -54,6 +54,7 @@ export async function createTestApp(options: { demoMode?: boolean; manualPayment
     uow, clock, ids: new CryptoIdGenerator(), events, tokens, payments, sms,
     whatsapp: new MockWhatsAppProvider(), kyc: new MockKycProvider(),
     files: new MemoryFileStorage(), paymentDemo: payments,
+    demoData: options.demoMode ? { reset: async () => void Object.assign(uow.state, emptyState()) } : undefined,
   };
   const useCases = buildUseCases(deps);
   const app = await buildApp({ useCases, tokens, events, demoMode: options.demoMode });

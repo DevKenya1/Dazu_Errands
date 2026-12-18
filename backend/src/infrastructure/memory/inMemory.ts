@@ -219,6 +219,10 @@ function reposFor(s: MemoryState): Repositories {
         return listJobs((j) => j.runnerId === runnerId && ["ACCEPTED", "AT_PICKUP", "PICKED_UP", "IN_TRANSIT", "AT_DROPOFF"].includes(j.status));
       },
       async listAwaitingRunner() { return listJobs((j) => j.status === "REQUESTED" || j.status === "OFFERED"); },
+      async listForAdmin(scope, limit) {
+        const filter = scope === "active" ? (j: Job) => !["COMPLETED", "CANCELLED"].includes(j.status) : scope === "disputed" ? (j: Job) => j.status === "DISPUTED" : () => true;
+        return listJobs(filter).slice(0, limit);
+      },
       async update(id, expectedStatus, patch: JobPatch) {
         const row = s.jobs.get(id);
         if (!row || row.status !== expectedStatus) return false;
@@ -246,9 +250,16 @@ function reposFor(s: MemoryState): Repositories {
     },
     panic: {
       async create(a) {
-        const alert: PanicAlert = { id: a.id, userId: a.userId, jobId: a.jobId, lat: a.lat, lng: a.lng, status: "ACTIVE", createdAt: a.at };
+        const alert: PanicAlert = { id: a.id, userId: a.userId, jobId: a.jobId, lat: a.lat, lng: a.lng, status: "ACTIVE", createdAt: a.at, acknowledgedAt: null, resolvedAt: null };
         s.panics.push(alert);
         return alert;
+      },
+      async findById(id) { return s.panics.find((p) => p.id === id) ?? null; },
+      async list(status) { return s.panics.filter((p) => !status || status.includes(p.status)).slice().reverse(); },
+      async update(id, patch) {
+        const i = s.panics.findIndex((p) => p.id === id);
+        s.panics[i] = { ...s.panics[i], ...patch };
+        return s.panics[i];
       },
     },
     otps: {
