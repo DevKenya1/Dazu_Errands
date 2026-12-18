@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
+import { RunnerProvider } from "@/components/runner/RunnerProvider";
 
 const NAV = [
   { href: "/runner", label: "Jobs", icon: "🛵" },
@@ -9,5 +10,9 @@ const NAV = [
 ];
 
 export default function RunnerLayout({ children }: { children: ReactNode }) {
-  return <AppShell role="RUNNER" nav={NAV}>{children}</AppShell>;
+  return (
+    <AppShell role="RUNNER" nav={NAV}>
+      <RunnerProvider>{children}</RunnerProvider>
+    </AppShell>
+  );
 }

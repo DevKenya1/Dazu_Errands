@@ -135,7 +135,7 @@ export function RateCard({ job, onDone }: { job: JobDto; onDone: () => void }) {
 }
 
 /** Report a problem; optionally freeze the payment so an admin decides. */
-export function ProblemCard({ job, onDone }: { job: JobDto; onDone: () => void }) {
+export function ProblemCard({ job, onDone, viewer = "customer" }: { job: JobDto; onDone: () => void; viewer?: "customer" | "runner" }) {
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<(typeof COMPLAINT_CATEGORIES)[number]>("OTHER");
   const [description, setDescription] = useState("");
@@ -179,7 +179,7 @@ export function ProblemCard({ job, onDone }: { job: JobDto; onDone: () => void }
         {canHold && (
           <label className="flex min-h-12 items-start gap-3 text-sm">
             <input type="checkbox" checked={hold} onChange={(e) => setHold(e.target.checked)} className="mt-1 h-6 w-6 accent-teal-700" />
-            <span><strong>Hold the payment</strong> until our team has looked at it. The runner will not be paid meanwhile.</span>
+            <span><strong>Hold the payment</strong> until our team has looked at it.{viewer === "customer" ? " The runner will not be paid meanwhile." : ""}</span>
           </label>
         )}
         <div className="grid grid-cols-2 gap-2">
