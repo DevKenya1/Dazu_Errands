@@ -1,42 +1,29 @@
 {
   "name": "dazu-errands",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
-    "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:seed": "prisma db seed",
-    "db:reset": "prisma migrate reset --force",
-    "demo": "tsx scripts/demo-lifecycle.ts",
-    "postinstall": "prisma generate"
-  },
-  "dependencies": {
-    "@prisma/client": "^6.19.3",
-    "next": "16.5.3",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "dev": "concurrently -k -n api,web -c blue,green \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "start:web": "npm run start -w frontend",
+    "build": "npm run build -w frontend",
+    "test": "npm run test -w shared && npm run test -w backend",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w backend && npm run typecheck -w frontend",
+    "lint": "npm run lint -w frontend",
+    "db:migrate": "npm run db:migrate -w backend",
+    "db:seed": "npm run db:seed -w backend",
+    "db:reset": "npm run db:reset -w backend",
+    "smoke": "npm run smoke -w backend",
+    "openapi": "npm run openapi -w backend"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^22.20.8",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.3",
-    "prisma": "^6.19.3",
-    "tailwindcss": "4.3.3",
-    "tsx": "^4.23.16",
-    "typescript": "^5",
-    "vitest": "^5.1.2"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "concurrently": "^9.0.0",
+    "next": "^16.5.3"
   }
 }
