@@ -13,6 +13,7 @@
     "dev:frontend": "npm run dev -w frontend",
     "start:web": "npm run start -w frontend",
     "build": "npm run build -w frontend",
+    "start": "node frontend/scripts/start.mjs",
     "test": "npm run test -w shared && npm run test -w backend",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w backend && npm run typecheck -w frontend",
     "lint": "npm run lint -w frontend",

@@ -63,6 +63,18 @@ HOSTNAME=0.0.0.0
 
 ---
 
+### Frontend without Docker (build and start commands)
+
+If MKON builds the website with commands instead of the Dockerfile, set the same `NEXT_PUBLIC_API_URL` as an environment variable **before the build step**, then:
+
+| Step | Command (from the repo root) |
+| --- | --- |
+| Install | `npm ci` |
+| Build | `npm run build -w frontend` |
+| Start | `npm start` |
+
+`npm start` runs `frontend/scripts/start.mjs`: it listens on the `PORT` variable (default 3000), binds to `0.0.0.0`, and works for both a normal build and a standalone build (`NEXT_OUTPUT=standalone`, which plain `next start` refuses to serve). The Docker image is unaffected and still runs `node frontend/server.js`.
+
 ## 3. After the first deploy
 
 1. Open `https://api.dazu.example.com/api/v1/health`: expect `status: ok`, `database: up`, `demoMode: true`.
