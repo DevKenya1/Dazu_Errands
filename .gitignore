@@ -27,3 +27,6 @@ e2e/scratch/
 test-results/
 playwright-report/
 backend/uploads/
+
+backend/dist/
+frontend/.next/

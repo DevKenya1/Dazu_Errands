@@ -54,6 +54,9 @@ async function main() {
   };
   const tokenFor = async (userId: string) => login((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).phone);
 
+  // Seeded runners start offline and locations expire after 10 minutes, so put them online with a fresh position.
+  await prisma.runnerProfile.updateMany({ where: { tier: { gte: 1 } }, data: { isOnline: true, lastLocationAt: new Date() } });
+
   console.log("\nHealth");
   const health = await call("GET", "/health");
   check(health.body.database === "up", "database reachable through the API");
@@ -113,4 +116,8 @@ main()
     console.error(e);
     process.exitCode = 1;
   })
-  .finally(() => prisma.$disconnect());
+  .finally(async () => {
+    // leave no phantom online runners behind for human testers
+    await prisma.runnerProfile.updateMany({ data: { isOnline: false } }).catch(() => undefined);
+    await prisma.$disconnect();
+  });

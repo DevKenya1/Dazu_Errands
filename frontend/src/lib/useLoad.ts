@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+/** Phones with "Data Saver" on (or a 2G connection) poll half as often. */
+function effectivePoll(ms: number | undefined): number | undefined {
+  if (!ms || typeof navigator === "undefined") return ms;
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return c?.saveData || c?.effectiveType === "2g" || c?.effectiveType === "slow-2g" ? ms * 2 : ms;
+}
+
 /**
  * Load data with a function and optionally re-load on a timer (low-data friendly: default no polling).
  * `reload()` forces a refresh. Errors are returned as text, never thrown into the page.
@@ -33,7 +40,8 @@ export function useLoad<T>(fn: () => Promise<T>, pollMs?: number) {
   useEffect(() => {
     alive.current = true;
     const first = setTimeout(reload, 0);
-    const timer = pollMs ? setInterval(reload, pollMs) : undefined;
+    const every = effectivePoll(pollMs);
+    const timer = every ? setInterval(reload, every) : undefined;
     return () => {
       alive.current = false;
       clearTimeout(first);

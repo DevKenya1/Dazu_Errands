@@ -1,0 +1,55 @@
+# Reference setup: PostgreSQL + API + website on one machine.  UNVERIFIED: Docker was not available where this was written.
+# Put real values in a .env file next to this one (see docs/deploy.md). Never commit that file.
+#   docker compose up --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: dazu_errands
+      POSTGRES_USER: dazu
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dazu -d dazu_errands"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://dazu:${POSTGRES_PASSWORD}@db:5432/dazu_errands?schema=public
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (at least 16 characters)}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      PAYMENT_PROVIDER: mock
+      DISPATCH_INTERVAL_SECONDS: 15
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "4000:4000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  dbdata:
+  uploads:

@@ -1,0 +1,17 @@
+# Build context is the repo root, so keep it small and keep secrets out of the image.
+**/node_modules
+**/.next
+**/dist
+.git
+.gitignore
+**/.env
+**/.env.*
+!**/.env.example
+**/uploads
+e2e
+test-results
+playwright-report
+docs
+**/*.md
+**/*.log
+**/.DS_Store

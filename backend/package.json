@@ -14,7 +14,10 @@
     "db:reset": "prisma migrate reset --force",
     "smoke": "tsx scripts/smoke.ts",
     "openapi": "tsx scripts/generate-openapi.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "build": "node scripts/build.mjs",
+    "start:prod": "node dist/main.js",
+    "db:deploy": "prisma migrate deploy"
   },
   "dependencies": {
     "@dazu/shared": "*",
@@ -26,12 +29,12 @@
     "fastify": "^5.5.0",
     "fastify-type-provider-zod": "^7.0.0",
     "jsonwebtoken": "^9.0.2",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "prisma": "^6.19.3"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^22.20.8",
-    "prisma": "^6.19.3",
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
