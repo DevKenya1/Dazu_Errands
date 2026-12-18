@@ -34,15 +34,15 @@ const CUSTOMERS = [
   { name: "Grace Achieng", phone: "+254700000005", zone: "Lang'ata", landmark: "Near Wilson Airport gate, Lang'ata Rd" },
 ];
 
-// Eight runners: tiers 0 to 3, spread over the zones. Two runners share Westlands and CBD so dispatch has a choice.
+// Eight runners: tiers 0 to 3, spread over the zones. All start OFFLINE: a tester logs in as a runner and goes online,\n// so no phantom runner catches a job nobody is operating. Dispatch also ignores locations older than 10 minutes.
 const RUNNERS = [
-  { name: "Kevin Njoroge", phone: "+254711000001", tier: 3, zone: "Westlands", online: true, dLat: 0.002, dLng: 0.001 },
-  { name: "Mercy Wambui", phone: "+254711000002", tier: 2, zone: "Westlands", online: true, dLat: -0.004, dLng: 0.003 },
-  { name: "Samuel Kiprop", phone: "+254711000003", tier: 3, zone: "Kilimani", online: true, dLat: 0.001, dLng: -0.002 },
-  { name: "Faith Muthoni", phone: "+254711000004", tier: 1, zone: "CBD", online: true, dLat: 0.003, dLng: 0.002 },
-  { name: "Hassan Abdi", phone: "+254711000005", tier: 2, zone: "CBD", online: true, dLat: -0.002, dLng: -0.001 },
-  { name: "Joyce Akinyi", phone: "+254711000006", tier: 3, zone: "Upper Hill", online: true, dLat: 0.0, dLng: 0.004 },
-  { name: "Dennis Maina", phone: "+254711000007", tier: 1, zone: "Lang'ata", online: true, dLat: 0.005, dLng: -0.003 },
+  { name: "Kevin Njoroge", phone: "+254711000001", tier: 3, zone: "Westlands", online: false, dLat: 0.002, dLng: 0.001 },
+  { name: "Mercy Wambui", phone: "+254711000002", tier: 2, zone: "Westlands", online: false, dLat: -0.004, dLng: 0.003 },
+  { name: "Samuel Kiprop", phone: "+254711000003", tier: 3, zone: "Kilimani", online: false, dLat: 0.001, dLng: -0.002 },
+  { name: "Faith Muthoni", phone: "+254711000004", tier: 1, zone: "CBD", online: false, dLat: 0.003, dLng: 0.002 },
+  { name: "Hassan Abdi", phone: "+254711000005", tier: 2, zone: "CBD", online: false, dLat: -0.002, dLng: -0.001 },
+  { name: "Joyce Akinyi", phone: "+254711000006", tier: 3, zone: "Upper Hill", online: false, dLat: 0.0, dLng: 0.004 },
+  { name: "Dennis Maina", phone: "+254711000007", tier: 1, zone: "Lang'ata", online: false, dLat: 0.005, dLng: -0.003 },
   { name: "Lucy Chebet", phone: "+254711000008", tier: 0, zone: "Kilimani", online: false, dLat: -0.003, dLng: 0.002 }, // new, unverified, offline
 ] as const;
 

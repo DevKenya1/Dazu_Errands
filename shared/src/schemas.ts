@@ -135,7 +135,13 @@ export type PhotoKind = z.infer<typeof PhotoKindSchema>;
 export const JobPhotoDtoSchema = z.object({ kind: PhotoKindSchema, fileId: z.string(), createdAt: z.string() });
 export type JobPhotoDto = z.infer<typeof JobPhotoDtoSchema>;
 
-export const RunnerSummarySchema = z.object({ id: z.string(), name: z.string(), tier: z.number().int().min(0).max(3) });
+export const RunnerSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  tier: z.number().int().min(0).max(3),
+  /** Last known position, only while the job is under way. */
+  location: z.object({ lat: z.number(), lng: z.number(), at: z.string() }).nullable(),
+});
 export type RunnerSummary = z.infer<typeof RunnerSummarySchema>;
 
 export const JobDtoSchema = z.object({

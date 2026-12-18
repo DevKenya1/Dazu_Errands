@@ -1,4 +1,4 @@
-import type { Actor } from "../../domain/constants";
+import { ACTIVE_STATUSES, type Actor } from "../../domain/constants";
 import type { Job, JobPhoto, Rating } from "../../domain/entities";
 import type { AppDeps } from "../deps";
 
@@ -6,7 +6,7 @@ import type { AppDeps } from "../deps";
 export interface JobView {
   job: Job;
   customerName: string;
-  runner: { id: string; name: string; tier: number } | null;
+  runner: { id: string; name: string; tier: number; location: { lat: number; lng: number; at: Date } | null } | null;
   photos: JobPhoto[];
   /** The viewer's own rating (customers only). */
   rating: Rating | null;
@@ -29,11 +29,17 @@ export class DescribeJobs {
         viewer.role === "CUSTOMER" && viewer.userId ? r.ratings.findForJobs(jobIds, viewer.userId) : Promise.resolve([]),
       ]);
       const name = new Map(users.map((u) => [u.id, u.name]));
-      const tier = new Map(profiles.map((p) => [p.userId, p.tier]));
+      const profile = new Map(profiles.map((p) => [p.userId, p]));
+      const where = (job: Job) => {
+        const p = job.runnerId ? profile.get(job.runnerId) : undefined;
+        return p && ACTIVE_STATUSES.includes(job.status) && p.lastLat !== null && p.lastLng !== null && p.lastLocationAt
+          ? { lat: p.lastLat, lng: p.lastLng, at: p.lastLocationAt }
+          : null;
+      };
       return jobs.map((job) => ({
         job,
         customerName: name.get(job.customerId) ?? "Customer",
-        runner: job.runnerId ? { id: job.runnerId, name: name.get(job.runnerId) ?? "Runner", tier: tier.get(job.runnerId) ?? 0 } : null,
+        runner: job.runnerId ? { id: job.runnerId, name: name.get(job.runnerId) ?? "Runner", tier: profile.get(job.runnerId)?.tier ?? 0, location: where(job) } : null,
         photos: photos.filter((p) => p.jobId === job.id),
         rating: ratings.find((x) => x.jobId === job.id) ?? null,
       }));

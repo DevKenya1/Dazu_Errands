@@ -2,23 +2,33 @@ import { z } from "zod";
 import {
   API_PREFIX,
   AuthResponseSchema,
+  CreatedDtoSchema,
   ErrorResponseSchema,
   HealthResponseSchema,
   JobDtoSchema,
   JobEventsResponseSchema,
   JobListResponseSchema,
+  JobPhotoDtoSchema,
   JobStreamEventSchema,
-  PanicDtoSchema,
+  PaymentIntentDtoSchema,
+  PublicTrackingDtoSchema,
   QuoteDtoSchema,
+  ShareLinkDtoSchema,
+  UploadDtoSchema,
   RequestOtpResponseSchema,
   RunnerProfileDtoSchema,
   UserDtoSchema,
   type AdvanceBody,
+  type AttachPhotoBody,
+  type ComplaintBody,
   type CreateJobBody,
+  type DemoResolveBody,
+  type FilePurpose,
   type DeliverBody,
   type JobStreamEvent,
   type PanicBody,
   type QuoteBody,
+  type RatingBody,
   type ReasonBody,
   type RequestOtpBody,
   type ResolveDisputeBody,
@@ -30,6 +40,16 @@ import {
  * request/response shapes from @dazu/shared, and nothing about the database.
  * The same file works unchanged in a React Native / Expo app (only getToken differs).
  */
+
+/** Turns the server's error object into one readable sentence (validation errors list what was wrong). */
+function describeError(e: { code: string; message: string; details?: unknown }): string {
+  if (e.code === "VALIDATION_ERROR" && Array.isArray(e.details) && e.details.length > 0) {
+    const first = e.details[0] as { path?: string; message?: string };
+    const field = (first.path ?? "").split("/").filter(Boolean).slice(-1)[0];
+    return field ? `${field}: ${first.message}` : (first.message ?? e.message);
+  }
+  return e.message;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -68,9 +88,37 @@ export function createApiClient({ baseUrl, getToken, fetchImpl }: ApiClientOptio
     const json: unknown = await res.json().catch(() => null);
     if (!res.ok) {
       const parsed = ErrorResponseSchema.safeParse(json);
-      throw new ApiError(res.status, parsed.success ? parsed.data.error.code : "HTTP_ERROR", parsed.success ? parsed.data.error.message : `Request failed (${res.status})`);
+      throw new ApiError(res.status, parsed.success ? parsed.data.error.code : "HTTP_ERROR", parsed.success ? describeError(parsed.data.error) : `Request failed (${res.status})`);
     }
     return schema.parse(json);
+  }
+
+  /** Multipart upload (photos and documents). `purpose` must come before the file in the form. */
+  async function upload(purpose: FilePurpose, file: Blob, filename: string) {
+    const token = getToken?.();
+    const form = new FormData();
+    form.append("purpose", purpose);
+    form.append("file", file, filename);
+    let res: Response;
+    try {
+      res = await (fetchImpl ?? fetch)(`${root}/uploads`, { method: "POST", headers: token ? { authorization: `Bearer ${token}` } : {}, body: form });
+    } catch {
+      throw new ApiError(0, "NETWORK", "Cannot reach the server. Check your connection.");
+    }
+    const json: unknown = await res.json().catch(() => null);
+    if (!res.ok) {
+      const parsed = ErrorResponseSchema.safeParse(json);
+      throw new ApiError(res.status, parsed.success ? parsed.data.error.code : "HTTP_ERROR", parsed.success ? parsed.data.error.message : `Upload failed (${res.status})`);
+    }
+    return UploadDtoSchema.parse(json);
+  }
+
+  /** Download a private file (needs the auth header, so we fetch it and hand back a Blob for <img>). */
+  async function fileBlob(id: string): Promise<Blob> {
+    const token = getToken?.();
+    const res = await (fetchImpl ?? fetch)(`${root}/files/${id}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new ApiError(res.status, "FILE", "Could not load the file");
+    return res.blob();
   }
 
   const get = <S extends z.ZodType>(path: string, schema: S) => request("GET", path, schema);
@@ -104,7 +152,21 @@ export function createApiClient({ baseUrl, getToken, fetchImpl }: ApiClientOptio
     setRunnerOnline: (isOnline: boolean) => put("/runners/me/status", RunnerProfileDtoSchema, { isOnline }),
     setRunnerLocation: (lat: number, lng: number) => put("/runners/me/location", RunnerProfileDtoSchema, { lat, lng }),
 
-    panic: (body: PanicBody) => post("/panic", PanicDtoSchema, body),
+    panic: (body: PanicBody) => post("/panic", CreatedDtoSchema, body),
+
+    checkout: (body: CreateJobBody) => post("/payments/checkout", PaymentIntentDtoSchema, body),
+    paymentStatus: (id: string) => get(`/payments/${id}`, PaymentIntentDtoSchema),
+    demoResolvePayment: (id: string, body: DemoResolveBody) => post(`/payments/${id}/demo-resolve`, PaymentIntentDtoSchema, body),
+
+    shareJob: (id: string) => post(`/jobs/${id}/share`, ShareLinkDtoSchema),
+    stopSharing: (id: string) => request("DELETE", `/jobs/${id}/share`, z.object({ ok: z.literal(true) })),
+    publicTracking: (token: string) => get(`/public/track/${token}`, PublicTrackingDtoSchema),
+    rateJob: (id: string, body: RatingBody) => post(`/jobs/${id}/rating`, CreatedDtoSchema, body),
+    reportProblem: (id: string, body: ComplaintBody) => post(`/jobs/${id}/complaints`, CreatedDtoSchema, body),
+
+    upload,
+    fileBlob,
+    attachPhoto: (jobId: string, body: AttachPhotoBody) => post(`/jobs/${jobId}/photos`, JobPhotoDtoSchema, body),
 
     /** Live updates for a job over Server-Sent Events. Returns a function that closes the stream. */
     streamJob(id: string, onEvent: (e: JobStreamEvent) => void, onError?: () => void): () => void {

@@ -32,6 +32,19 @@ export async function buildApp(deps: HttpDeps) {
   const app = Fastify({ logger: deps.logger ?? false, trustProxy: true });
   const corsOrigins = deps.corsOrigins ?? ["http://localhost:3000"];
 
+  // Action endpoints like POST /jobs/:id/accept have no body, but many clients still send a JSON content type.
+  // Treat an empty JSON body as "no body" instead of failing with FST_ERR_CTP_EMPTY_JSON_BODY.
+  app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
+    if (body === "") return done(null, undefined);
+    try {
+      done(null, JSON.parse(body as string));
+    } catch {
+      const err = new Error("Request body is not valid JSON") as Error & { statusCode: number };
+      err.statusCode = 400;
+      done(err, undefined);
+    }
+  });
+
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);
