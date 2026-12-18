@@ -469,3 +469,27 @@ describe("Realtime: GET /jobs/:id/stream (Server-Sent Events)", () => {
     abort.abort();
   });
 });
+
+describe("dispatch ignores runners whose location is older than 10 minutes", () => {
+  it("skips a stale runner for a fresh one, and wakes up again when the runner reports a new location", async () => {
+    const customer = await t.login(CUSTOMER_PHONE, "CUSTOMER", "Wanjiku Kamau");
+    const nearRunner = await t.addRunner("+254711000001", { tier: 1, lat: WESTLANDS.lat + 0.001, lng: WESTLANDS.lng });
+    const farRunner = await t.addRunner("+254711000002", { tier: 1, lat: WESTLANDS.lat - 0.02, lng: WESTLANDS.lng });
+    t.clock.advance(11 * 60 * 1000);
+    await call("PUT", "/runners/me/location", farRunner.token, { lat: WESTLANDS.lat - 0.02, lng: WESTLANDS.lng }); // only the far one reports
+
+    const job = (await call("POST", "/jobs", customer.token, jobBody())).json();
+    expect(job).toMatchObject({ status: "OFFERED", offeredRunnerId: farRunner.userId }); // the nearer one went quiet
+
+    await call("PUT", "/runners/me/location", nearRunner.token, { lat: WESTLANDS.lat + 0.001, lng: WESTLANDS.lng });
+    const second = (await call("POST", "/jobs", customer.token, jobBody())).json();
+    expect(second.offeredRunnerId).toBe(nearRunner.userId); // back in play
+  });
+
+  it("with only stale runners the job fails over to FAILED_REASSIGN instead of waiting on a dead phone", async () => {
+    const customer = await t.login(CUSTOMER_PHONE, "CUSTOMER", "Wanjiku Kamau");
+    await t.addRunner("+254711000001", { tier: 1, lat: WESTLANDS.lat, lng: WESTLANDS.lng });
+    t.clock.advance(15 * 60 * 1000);
+    expect((await call("POST", "/jobs", customer.token, jobBody())).json().status).toBe("FAILED_REASSIGN");
+  });
+});

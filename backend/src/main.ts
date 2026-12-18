@@ -6,6 +6,7 @@ import { LocalDiskFileStorage } from "./infrastructure/adapters/fileStorage";
 import { MockKycProvider, MockPaymentProvider, MockSmsProvider, MockWhatsAppProvider } from "./infrastructure/adapters/mocks";
 import { MpesaPaymentProvider } from "./infrastructure/adapters/mpesa";
 import { loadConfig } from "./infrastructure/config";
+import { startDispatchWorker } from "./infrastructure/dispatchWorker";
 import { PrismaDemoData } from "./infrastructure/prisma/demoData";
 import { PrismaUnitOfWork } from "./infrastructure/prisma/repositories";
 import { CryptoIdGenerator, InMemoryEventBus, JwtTokenService, SystemClock } from "./infrastructure/services";
@@ -69,16 +70,14 @@ async function main() {
       ),
   });
 
-  // Timer: expire stale offers and move jobs to the next runner.
-  let timer: NodeJS.Timeout | undefined;
-  if (config.DISPATCH_INTERVAL_SECONDS > 0) {
-    timer = setInterval(() => {
-      useCases.dispatchPendingJobs.execute().catch((e) => app.log.error(e, "Dispatch timer failed"));
-    }, config.DISPATCH_INTERVAL_SECONDS * 1000);
-  }
+  // Background worker: expires job offers after 3 minutes and moves the job to the next nearest runner.
+  const stopWorker = startDispatchWorker(() => useCases.dispatchPendingJobs.execute(), config.DISPATCH_INTERVAL_SECONDS, {
+    info: (m) => app.log.info(m),
+    error: (e, m) => app.log.error(e, m),
+  });
 
   const shutdown = async () => {
-    if (timer) clearInterval(timer);
+    stopWorker();
     await app.close();
     await prisma.$disconnect();
     process.exit(0);

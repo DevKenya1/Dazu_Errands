@@ -110,3 +110,28 @@ describe("planDispatch", () => {
     expect(planDispatch(hv, PICKUP, [near, mid], NOW)).toEqual({ type: "GIVE_UP" });
   });
 });
+
+describe("stale locations (older than 10 minutes are ignored)", () => {
+  const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000);
+  const fresh = { ...near, lastLocationAt: minutesAgo(9) };
+  const stale = { ...mid, lastLocationAt: minutesAgo(11) };
+
+  it("a runner whose phone last reported 11 minutes ago is skipped, 9 minutes ago is fine", () => {
+    expect(isEligible(fresh, job(), NOW)).toBe(true);
+    expect(isEligible(stale, job(), NOW)).toBe(false);
+    expect(isEligible({ ...near, lastLocationAt: minutesAgo(10) }, job(), NOW)).toBe(true); // exactly 10 min is still allowed
+  });
+
+  it("a missing timestamp counts as stale once freshness is being checked, but not for callers that don't track it", () => {
+    expect(isEligible({ ...near, lastLocationAt: null }, job(), NOW)).toBe(false);
+    expect(isEligible({ ...near }, job(), NOW)).toBe(true); // undefined: freshness not tracked
+    expect(isEligible({ ...near, lastLocationAt: minutesAgo(999) }, job())).toBe(true); // no `now`: no check
+  });
+
+  it("planDispatch offers to the stale runner's fresher neighbour, and gives up if everyone is stale", () => {
+    expect(planDispatch(job(), PICKUP, [stale, fresh], NOW)).toEqual({ type: "OFFER", runnerId: "near", runnerTier: 1 });
+    expect(planDispatch(job(), PICKUP, [{ ...near, lastLocationAt: minutesAgo(30) }, stale], NOW)).toEqual({ type: "GIVE_UP" });
+    // the nearest runner is stale: the job goes to the farther, fresh one instead
+    expect(planDispatch(job(), PICKUP, [{ ...near, lastLocationAt: minutesAgo(30) }, { ...mid, lastLocationAt: minutesAgo(1) }], NOW)).toEqual({ type: "OFFER", runnerId: "mid", runnerTier: 2 });
+  });
+});

@@ -186,7 +186,7 @@ function reposFor(s: MemoryState): Repositories {
       async listDispatchCandidates() {
         return [...s.profiles.values()]
           .filter((p) => p.isOnline && p.tier >= 1)
-          .map((p) => ({ userId: p.userId, tier: p.tier, isOnline: p.isOnline, lat: p.lastLat, lng: p.lastLng }));
+          .map((p) => ({ userId: p.userId, tier: p.tier, isOnline: p.isOnline, lat: p.lastLat, lng: p.lastLng, lastLocationAt: p.lastLocationAt }));
       },
     },
     addresses: {

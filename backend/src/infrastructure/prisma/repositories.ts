@@ -132,7 +132,7 @@ class PrismaRunners implements RunnerRepository {
   }
   async listDispatchCandidates(): Promise<RunnerCandidate[]> {
     const rows = await this.db.runnerProfile.findMany({ where: { isOnline: true, tier: { gte: 1 } } });
-    return rows.map((p) => ({ userId: p.userId, tier: p.tier, isOnline: p.isOnline, lat: numOrNull(p.lastLat), lng: numOrNull(p.lastLng) }));
+    return rows.map((p) => ({ userId: p.userId, tier: p.tier, isOnline: p.isOnline, lat: numOrNull(p.lastLat), lng: numOrNull(p.lastLng), lastLocationAt: p.lastLocationAt }));
   }
 }
 

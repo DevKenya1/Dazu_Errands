@@ -1,5 +1,5 @@
 import { haversineKm } from "./geo";
-import { MAX_DISPATCH_RADIUS_KM, type LatLng } from "./constants";
+import { MAX_DISPATCH_RADIUS_KM, MAX_LOCATION_AGE_MS, type LatLng } from "./constants";
 import { canRunnerTakeJob } from "./tiers";
 import type { JobAction, JobSnapshot } from "./jobStateMachine";
 
@@ -10,6 +10,8 @@ export interface RunnerCandidate {
   isOnline: boolean;
   lat: number | null;
   lng: number | null;
+  /** When the location was reported. Left out (undefined) by callers that do not track freshness. */
+  lastLocationAt?: Date | null;
 }
 
 export interface RankedRunner {
@@ -19,10 +21,17 @@ export interface RankedRunner {
 
 type DispatchJob = Pick<JobSnapshot, "declaredValueKes" | "attemptedRunnerIds">;
 
-/** Online, located, not already tried for this job, and the right tier. */
-export function isEligible(runner: RunnerCandidate, job: DispatchJob): boolean {
+/** True if we know when the location was reported and it is too old (or the time is missing). */
+export function isStale(runner: RunnerCandidate, now: Date): boolean {
+  if (runner.lastLocationAt === undefined) return false; // freshness not tracked by this caller
+  return runner.lastLocationAt === null || now.getTime() - runner.lastLocationAt.getTime() > MAX_LOCATION_AGE_MS;
+}
+
+/** Online, located (recently, when `now` is given), not already tried for this job, and the right tier. */
+export function isEligible(runner: RunnerCandidate, job: DispatchJob, now?: Date): boolean {
   return (
     runner.isOnline &&
+    !(now && isStale(runner, now)) &&
     runner.lat !== null &&
     runner.lng !== null &&
     !job.attemptedRunnerIds.includes(runner.userId) &&
@@ -36,9 +45,10 @@ export function rankCandidates(
   job: DispatchJob,
   runners: RunnerCandidate[],
   maxKm: number = MAX_DISPATCH_RADIUS_KM,
+  now?: Date,
 ): RankedRunner[] {
   return runners
-    .filter((r) => isEligible(r, job))
+    .filter((r) => isEligible(r, job, now))
     .map((runner) => ({
       runner,
       distanceKm: haversineKm(pickup, { lat: runner.lat!, lng: runner.lng! }),
@@ -63,7 +73,7 @@ export function planDispatch(
     job.status === "OFFERED" && job.offerExpiresAt !== null && now.getTime() >= job.offerExpiresAt.getTime();
   if (job.status !== "REQUESTED" && !offerExpired) return null;
 
-  const [best] = rankCandidates(pickup, job, runners);
+  const [best] = rankCandidates(pickup, job, runners, MAX_DISPATCH_RADIUS_KM, now);
   if (!best) return { type: "GIVE_UP" };
   return {
     type: job.status === "REQUESTED" ? "OFFER" : "REASSIGN",

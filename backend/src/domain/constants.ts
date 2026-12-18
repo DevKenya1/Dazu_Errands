@@ -28,5 +28,8 @@ export const MAX_PIN_ATTEMPTS = 5;
 /** Only runners within this distance of the pickup are offered a job. */
 export const MAX_DISPATCH_RADIUS_KM = 10;
 
+/** A runner whose last location is older than this is treated as not really there (phone off, app closed). */
+export const MAX_LOCATION_AGE_MS = 10 * 60 * 1000;
+
 /** Statuses in which a job is "live": a runner is working on it. */
 export const ACTIVE_STATUSES: readonly JobStatus[] = ["ACCEPTED", "AT_PICKUP", "PICKED_UP", "IN_TRANSIT", "AT_DROPOFF"];
