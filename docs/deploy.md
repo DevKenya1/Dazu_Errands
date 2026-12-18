@@ -33,7 +33,9 @@ If MKON gives you a managed Postgres, you only need its connection string for th
 | `FRONTEND_URL` | **yes** | `http://localhost:3000` | The website's address, e.g. `https://dazu.example.com`. Only this origin may call the API (CORS). Several, comma separated. |
 | `DEMO_MODE` | no | `false` | `true` for testers: login codes are returned by the API and shown on screen, mock M-Pesa waits for the demo panel, and the admin gets a "reset demo data" button. A loud warning is logged at startup. **Never enable with real users.** |
 | `UPLOAD_DIR` | no | `/data/uploads` in the image | Where photos and documents are stored. **Ephemeral unless you mount a persistent volume on this path.** |
-| `PAYMENT_PROVIDER` | no | `mock` | `mock` is the only working one. `mpesa` and `daraja` are stubs that fail on use. |
+| `PAYMENT_PROVIDER` | no | `mock` | `mock` (default) moves no money. `daraja` is a **sandbox-only skeleton** (see below). `mpesa` is an empty stub. |
+| `DARAJA_ENV` | no | `sandbox` | Only with `PAYMENT_PROVIDER=daraja`. |
+| `DARAJA_CONSUMER_KEY`, `DARAJA_CONSUMER_SECRET`, `DARAJA_SHORT_CODE`, `DARAJA_PASSKEY`, `DARAJA_CALLBACK_URL` | with `daraja` | | From your Safaricom Daraja developer account (sandbox shortcode `174379`). Required when `PAYMENT_PROVIDER=daraja`, ignored otherwise. **Put them in the host's secret settings, never in Git.** Daraja refunds are not implemented. |
 | `DISPATCH_INTERVAL_SECONDS` | no | `15` | How often the worker moves expired job offers on. `0` turns it off. |
 | `PORT` | no | `4000` | |
 | `HOST` | no | `0.0.0.0` | |

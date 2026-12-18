@@ -122,3 +122,15 @@ Phone number + SMS code. `POST /auth/otp/request` texts a 6-digit code (stored h
 | add an endpoint | a use case in `application/usecases/`, a route in `interface/http/routes/`, schemas in `shared/src/schemas.ts` |
 | change the database | `backend/prisma/schema.prisma`, then `backend/src/infrastructure/prisma/repositories.ts` |
 | see all the wiring | `backend/src/main.ts` |
+
+## Stage 2 notes
+
+**Pay first, then the job exists.** `StartCheckout` asks the payment provider (mock M-Pesa) to prompt the customer and stores a `PaymentIntent`. The job is only created when the payment succeeds (`settleIntent`: claims the success with an optimistic update so two polls can never create two jobs, then creates the job, the escrow hold and the first offer in one transaction). The state machine therefore never has an "unpaid" state and was not changed.
+
+**Files.** Photos and documents go through a `FileStorage` port (local disk in `UPLOAD_DIR`; memory in tests). Database rows (`StoredFile`, `JobPhoto`) say who owns what; `GetFile` allows the owner, an admin, or anyone allowed to view the job the photo is attached to. Photo proof is enforced in the app screens (the Confirm buttons stay disabled until a photo is attached) but not by the API.
+
+**Dispatch worker.** `startDispatchWorker` (infrastructure) calls `DispatchPendingJobs` and `RetryFailedRefunds` on a timer, never overlapping itself. The pure `planDispatch` skips runners whose location is older than 10 minutes.
+
+**Demo mode.** One flag, `DEMO_MODE`, passed to the use cases as `settings.demoMode`. It makes `RequestOtp` return the code, makes the mock payment provider wait for the demo panel, and enables `ResetDemoData`. Without it none of those paths exist.
+
+**Tiers come from approvals.** `ReviewVerification` runs the `KycProvider` on approval, then recomputes the runner's tier with the domain function `computeTier` from everything approved (latest record per type).
