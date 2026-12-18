@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { AppDeps } from "../application/deps";
 import type { Clock } from "../application/ports/providers";
 import { buildUseCases, type UseCases } from "../application/usecases";
+import { MemoryFileStorage } from "../infrastructure/adapters/fileStorage";
 import { MockKycProvider, MockPaymentProvider, MockSmsProvider, MockWhatsAppProvider } from "../infrastructure/adapters/mocks";
 import { InMemoryUnitOfWork } from "../infrastructure/memory/inMemory";
 import { CryptoIdGenerator, InMemoryEventBus, JwtTokenService } from "../infrastructure/services";
@@ -27,6 +28,7 @@ export interface TestApp {
   clock: FakeClock;
   sms: MockSmsProvider;
   payments: MockPaymentProvider;
+  files: MemoryFileStorage;
   events: InMemoryEventBus;
   useCases: UseCases;
   deps: AppDeps;
@@ -40,23 +42,24 @@ export interface TestApp {
 }
 
 /** The whole API wired to in-memory storage and mock providers: fast, no database, same use cases. */
-export async function createTestApp(options: { demoMode?: boolean } = {}): Promise<TestApp> {
+export async function createTestApp(options: { demoMode?: boolean; manualPayments?: boolean } = {}): Promise<TestApp> {
   const uow = new InMemoryUnitOfWork();
   const clock = new FakeClock();
   const sms = new MockSmsProvider();
-  const payments = new MockPaymentProvider();
+  const payments = new MockPaymentProvider(options.manualPayments ? "manual" : "auto");
   const events = new InMemoryEventBus();
   const tokens = new JwtTokenService("test-secret-test-secret-123456");
   const deps: AppDeps = {
     settings: { demoMode: options.demoMode ?? false },
     uow, clock, ids: new CryptoIdGenerator(), events, tokens, payments, sms,
     whatsapp: new MockWhatsAppProvider(), kyc: new MockKycProvider(),
+    files: new MemoryFileStorage(), paymentDemo: payments,
   };
   const useCases = buildUseCases(deps);
   const app = await buildApp({ useCases, tokens, events, demoMode: options.demoMode });
 
   const t: TestApp = {
-    app, uow, clock, sms, payments, events, useCases, deps,
+    app, uow, clock, sms, payments, events, useCases, deps, files: deps.files as MemoryFileStorage,
     auth: (token) => ({ authorization: `Bearer ${token}` }),
 
     async login(phone, role = "CUSTOMER", name = "Test User") {

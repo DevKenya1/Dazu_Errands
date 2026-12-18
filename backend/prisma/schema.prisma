@@ -222,17 +222,20 @@ model Job {
   attemptedRunnerIds String[]  @default([])
 
   paymentRef   String? // payment provider's reference, used for refunds
+  contents     String? // what is being carried / bought, as typed by the customer
   cancelReason String?
   deliveredAt  DateTime?
   completedAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  events      JobEvent[]
-  ledger      LedgerEntry[]
-  ratings     Rating[]
-  complaints  Complaint[]
-  panicAlerts PanicAlert[]
+  events        JobEvent[]
+  trackingLinks TrackingLink[]
+  photos        JobPhoto[]
+  ledger        LedgerEntry[]
+  ratings       Rating[]
+  complaints    Complaint[]
+  panicAlerts   PanicAlert[]
 
   @@index([status])
   @@index([customerId])
@@ -362,4 +365,66 @@ model OtpCode {
   expiresAt DateTime
   attempts  Int      @default(0)
   createdAt DateTime @default(now())
+}
+
+// ---------- Stage 2 additions ----------
+
+enum PaymentIntentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+// A checkout in progress: the customer has been asked to pay (M-Pesa prompt). The job is only
+// created once the payment succeeds, so the job state machine never has an "unpaid" state.
+model PaymentIntent {
+  id            String              @id
+  customerId    String
+  payload       Json // the errand the customer asked for
+  amountKes     Int
+  status        PaymentIntentStatus @default(PENDING)
+  providerRef   String?
+  jobId         String?             @unique
+  failureReason String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([customerId])
+}
+
+// Read-only tracking link for one trusted contact. The token is the credential.
+model TrackingLink {
+  token     String    @id
+  jobId     String
+  job       Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  @@index([jobId])
+}
+
+// Uploaded photo or document. The bytes live on disk (UPLOAD_DIR); this row says who owns them.
+model StoredFile {
+  id        String   @id
+  ownerId   String
+  purpose   String // ID_CHECK, SELFIE, POLICE_CLEARANCE, GUARANTOR_DOC, PICKUP_PHOTO, DROPOFF_PHOTO
+  mime      String
+  sizeBytes Int
+  path      String
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
+}
+
+model JobPhoto {
+  id           String   @id
+  jobId        String
+  job          Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  kind         String // PICKUP or DROPOFF
+  fileId       String
+  uploadedById String
+  createdAt    DateTime @default(now())
+
+  @@index([jobId])
 }

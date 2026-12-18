@@ -1,5 +1,5 @@
 import type { ActorRole, JobStatus, Role } from "../../domain/constants";
-import type { Address, Job, JobEvent, PanicAlert, RunnerProfile, User } from "../../domain/entities";
+import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User } from "../../domain/entities";
 import type { RunnerCandidate } from "../../domain/dispatch";
 import type { Posting } from "../../domain/ledger";
 import type { JobPatch } from "../../domain/jobStateMachine";
@@ -10,11 +10,13 @@ import type { JobPatch } from "../../domain/jobStateMachine";
 export interface UserRepository {
   findById(id: string): Promise<User | null>;
   findByPhone(phone: string): Promise<User | null>;
+  findByIds(ids: string[]): Promise<User[]>;
   create(user: { id: string; role: Role; name: string; phone: string }): Promise<User>;
 }
 
 export interface RunnerRepository {
   getProfile(userId: string): Promise<RunnerProfile | null>;
+  getProfiles(userIds: string[]): Promise<RunnerProfile[]>;
   createProfile(userId: string): Promise<RunnerProfile>;
   setOnline(userId: string, isOnline: boolean): Promise<RunnerProfile>;
   setLocation(userId: string, lat: number, lng: number, at: Date): Promise<RunnerProfile>;
@@ -41,6 +43,7 @@ export interface NewJob {
   customerId: string;
   errandType: Job["errandType"];
   description: string;
+  contents: string | null;
   pickupAddressId: string;
   dropoffAddressId: string;
   distanceKm: number;
@@ -103,7 +106,51 @@ export interface OtpRepository {
   delete(phone: string): Promise<void>;
 }
 
+export interface PaymentIntentRepository {
+  create(intent: { id: string; customerId: string; payload: unknown; amountKes: number; providerRef: string | null }): Promise<PaymentIntent>;
+  findById(id: string): Promise<PaymentIntent | null>;
+  /** Optimistic update: applies the patch only if the intent is still in `expected`. Returns false if not. */
+  transition(id: string, expected: PaymentIntent["status"], patch: Partial<Pick<PaymentIntent, "status" | "jobId" | "failureReason">>): Promise<boolean>;
+}
+
+export interface TrackingLinkRepository {
+  create(link: { token: string; jobId: string; expiresAt: Date }): Promise<TrackingLink>;
+  findByToken(token: string): Promise<TrackingLink | null>;
+  findActiveForJob(jobId: string, now: Date): Promise<TrackingLink | null>;
+  revokeForJob(jobId: string, at: Date): Promise<void>;
+}
+
+export interface FileRepository {
+  create(file: Omit<StoredFile, "createdAt">): Promise<StoredFile>;
+  findById(id: string): Promise<StoredFile | null>;
+}
+
+export interface PhotoRepository {
+  add(photo: { id: string; jobId: string; kind: JobPhoto["kind"]; fileId: string; uploadedById: string }): Promise<JobPhoto>;
+  listForJobs(jobIds: string[]): Promise<JobPhoto[]>;
+  /** Used to decide who may download a file that is attached to a job. */
+  findByFileId(fileId: string): Promise<JobPhoto | null>;
+}
+
+export interface RatingRepository {
+  create(r: { id: string; jobId: string; raterId: string; rateeId: string; stars: number; comment: string | null }): Promise<Rating>;
+  findForJobs(jobIds: string[], raterId: string): Promise<Rating[]>;
+}
+
+export interface ComplaintRepository {
+  create(c: { id: string; jobId: string; filedById: string; againstId: string | null; category: string; description: string }): Promise<Complaint>;
+  findById(id: string): Promise<Complaint | null>;
+  list(status?: Complaint["status"][]): Promise<Complaint[]>;
+  resolve(id: string, patch: { status: Complaint["status"]; resolution: string | null; at: Date }): Promise<Complaint>;
+}
+
 export interface Repositories {
+  payments: PaymentIntentRepository;
+  tracking: TrackingLinkRepository;
+  files: FileRepository;
+  photos: PhotoRepository;
+  ratings: RatingRepository;
+  complaints: ComplaintRepository;
   users: UserRepository;
   runners: RunnerRepository;
   addresses: AddressRepository;

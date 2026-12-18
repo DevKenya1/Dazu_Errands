@@ -10,6 +10,7 @@ import type { AppDeps } from "../src/application/deps";
 import { buildUseCases } from "../src/application/usecases";
 import { OFFER_TIMEOUT_MS } from "../src/domain/constants";
 import { escrowBalance } from "../src/domain/ledger";
+import { MemoryFileStorage } from "../src/infrastructure/adapters/fileStorage";
 import { MockKycProvider, MockPaymentProvider, MockSmsProvider, MockWhatsAppProvider } from "../src/infrastructure/adapters/mocks";
 import { PrismaUnitOfWork } from "../src/infrastructure/prisma/repositories";
 import { CryptoIdGenerator, InMemoryEventBus, JwtTokenService } from "../src/infrastructure/services";
@@ -26,7 +27,7 @@ const tokens = new JwtTokenService("smoke-test-secret-0123456789");
 const deps: AppDeps = {
   settings: { demoMode: false },
   uow: new PrismaUnitOfWork(prisma), clock, ids: new CryptoIdGenerator(), events, tokens,
-  payments: new MockPaymentProvider(), sms, whatsapp: new MockWhatsAppProvider(), kyc: new MockKycProvider(),
+  payments: new MockPaymentProvider(), sms, whatsapp: new MockWhatsAppProvider(), kyc: new MockKycProvider(), files: new MemoryFileStorage(),
 };
 const useCases = buildUseCases(deps);
 

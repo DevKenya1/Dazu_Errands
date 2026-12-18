@@ -1,18 +1,24 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type {
   AddressRepository,
+  ComplaintRepository,
+  FileRepository,
   JobRepository,
   LedgerRepository,
   NewJob,
   NewJobEvent,
   OtpRepository,
   PanicRepository,
+  PaymentIntentRepository,
+  PhotoRepository,
+  RatingRepository,
   Repositories,
   RunnerRepository,
+  TrackingLinkRepository,
   UnitOfWork,
   UserRepository,
 } from "../../application/ports/repositories";
-import type { Address, Job, JobEvent, PanicAlert, RunnerProfile, User } from "../../domain/entities";
+import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User } from "../../domain/entities";
 import type { RunnerCandidate } from "../../domain/dispatch";
 import type { JobPatch } from "../../domain/jobStateMachine";
 import type { Posting } from "../../domain/ledger";
@@ -60,6 +66,7 @@ const toJob = (j: JobRow): Job => ({
   runnerId: j.runnerId,
   errandType: j.errandType,
   description: j.description,
+  contents: j.contents,
   status: j.status,
   pickup: toAddress(j.pickupAddress),
   dropoff: toAddress(j.dropoffAddress),
@@ -88,6 +95,9 @@ class PrismaUsers implements UserRepository {
     const u = await this.db.user.findUnique({ where: { phone } });
     return u && toUser(u);
   }
+  async findByIds(ids: string[]) {
+    return (await this.db.user.findMany({ where: { id: { in: ids } } })).map(toUser);
+  }
   async create(user: { id: string; role: User["role"]; name: string; phone: string }) {
     return toUser(await this.db.user.create({ data: user }));
   }
@@ -98,6 +108,9 @@ class PrismaRunners implements RunnerRepository {
   async getProfile(userId: string) {
     const p = await this.db.runnerProfile.findUnique({ where: { userId } });
     return p && toProfile(p);
+  }
+  async getProfiles(userIds: string[]) {
+    return (await this.db.runnerProfile.findMany({ where: { userId: { in: userIds } } })).map(toProfile);
   }
   async createProfile(userId: string) {
     return toProfile(await this.db.runnerProfile.create({ data: { userId } }));
@@ -227,8 +240,100 @@ class PrismaOtps implements OtpRepository {
   }
 }
 
+class PrismaPayments implements PaymentIntentRepository {
+  constructor(private db: Db) {}
+  private map(r: Prisma.PaymentIntentGetPayload<object>): PaymentIntent {
+    return { id: r.id, customerId: r.customerId, payload: r.payload, amountKes: r.amountKes, status: r.status, providerRef: r.providerRef, jobId: r.jobId, failureReason: r.failureReason, createdAt: r.createdAt };
+  }
+  async create(i: { id: string; customerId: string; payload: unknown; amountKes: number; providerRef: string | null }) {
+    return this.map(await this.db.paymentIntent.create({ data: { ...i, payload: i.payload as Prisma.InputJsonValue } }));
+  }
+  async findById(id: string) {
+    const r = await this.db.paymentIntent.findUnique({ where: { id } });
+    return r && this.map(r);
+  }
+  async transition(id: string, expected: PaymentIntent["status"], patch: Partial<Pick<PaymentIntent, "status" | "jobId" | "failureReason">>) {
+    return (await this.db.paymentIntent.updateMany({ where: { id, status: expected }, data: patch })).count === 1;
+  }
+}
+
+class PrismaTracking implements TrackingLinkRepository {
+  constructor(private db: Db) {}
+  create(l: { token: string; jobId: string; expiresAt: Date }): Promise<TrackingLink> {
+    return this.db.trackingLink.create({ data: l });
+  }
+  findByToken(token: string) {
+    return this.db.trackingLink.findUnique({ where: { token } });
+  }
+  findActiveForJob(jobId: string, now: Date) {
+    return this.db.trackingLink.findFirst({ where: { jobId, revokedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: "desc" } });
+  }
+  async revokeForJob(jobId: string, at: Date) {
+    await this.db.trackingLink.updateMany({ where: { jobId, revokedAt: null }, data: { revokedAt: at } });
+  }
+}
+
+class PrismaFiles implements FileRepository {
+  constructor(private db: Db) {}
+  create(f: Omit<StoredFile, "createdAt">) {
+    return this.db.storedFile.create({ data: f });
+  }
+  findById(id: string) {
+    return this.db.storedFile.findUnique({ where: { id } });
+  }
+}
+
+class PrismaPhotos implements PhotoRepository {
+  constructor(private db: Db) {}
+  private map(p: Prisma.JobPhotoGetPayload<object>): JobPhoto {
+    return { ...p, kind: p.kind as JobPhoto["kind"] };
+  }
+  async add(p: { id: string; jobId: string; kind: JobPhoto["kind"]; fileId: string; uploadedById: string }) {
+    return this.map(await this.db.jobPhoto.create({ data: p }));
+  }
+  async listForJobs(jobIds: string[]) {
+    return (await this.db.jobPhoto.findMany({ where: { jobId: { in: jobIds } }, orderBy: { createdAt: "asc" } })).map((p) => this.map(p));
+  }
+  async findByFileId(fileId: string) {
+    const p = await this.db.jobPhoto.findFirst({ where: { fileId } });
+    return p && this.map(p);
+  }
+}
+
+class PrismaRatings implements RatingRepository {
+  constructor(private db: Db) {}
+  create(r: { id: string; jobId: string; raterId: string; rateeId: string; stars: number; comment: string | null }): Promise<Rating> {
+    return this.db.rating.create({ data: r });
+  }
+  findForJobs(jobIds: string[], raterId: string): Promise<Rating[]> {
+    return this.db.rating.findMany({ where: { jobId: { in: jobIds }, raterId } });
+  }
+}
+
+class PrismaComplaints implements ComplaintRepository {
+  constructor(private db: Db) {}
+  create(c: { id: string; jobId: string; filedById: string; againstId: string | null; category: string; description: string }): Promise<Complaint> {
+    return this.db.complaint.create({ data: c });
+  }
+  findById(id: string) {
+    return this.db.complaint.findUnique({ where: { id } });
+  }
+  list(status?: Complaint["status"][]) {
+    return this.db.complaint.findMany({ where: status ? { status: { in: status } } : {}, orderBy: { createdAt: "desc" } });
+  }
+  resolve(id: string, patch: { status: Complaint["status"]; resolution: string | null; at: Date }) {
+    return this.db.complaint.update({ where: { id }, data: { status: patch.status, resolution: patch.resolution, resolvedAt: patch.at } });
+  }
+}
+
 function repositoriesFor(db: Db): Repositories {
   return {
+    payments: new PrismaPayments(db),
+    tracking: new PrismaTracking(db),
+    files: new PrismaFiles(db),
+    photos: new PrismaPhotos(db),
+    ratings: new PrismaRatings(db),
+    complaints: new PrismaComplaints(db),
     users: new PrismaUsers(db),
     runners: new PrismaRunners(db),
     addresses: new PrismaAddresses(db),

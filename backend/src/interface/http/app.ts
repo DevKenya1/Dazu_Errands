@@ -1,4 +1,5 @@
 import cors from "@fastify/cors";
+import multipart from "@fastify/multipart";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import Fastify from "fastify";
@@ -9,6 +10,7 @@ import type { UseCases } from "../../application/usecases";
 import { makeAuth } from "./auth";
 import type { RouteContext } from "./context";
 import { registerErrorHandling } from "./errors";
+import { customerRoutes } from "./routes/customer";
 import { jobRoutes } from "./routes/jobs";
 import { runnerRoutes, safetyRoutes } from "./routes/runnersAndSafety";
 import { systemRoutes } from "./routes/system";
@@ -36,6 +38,8 @@ export async function buildApp(deps: HttpDeps) {
 
   await app.register(cors, { origin: corsOrigins, methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"] });
 
+  await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 5 } });
+
   await app.register(swagger, {
     openapi: {
       openapi: "3.0.3",
@@ -47,7 +51,7 @@ export async function buildApp(deps: HttpDeps) {
       servers: [{ url: "/" }],
       components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } } },
       tags: [
-        { name: "system" }, { name: "auth" }, { name: "jobs" }, { name: "runners" }, { name: "safety" },
+        { name: "system" }, { name: "auth" }, { name: "jobs" }, { name: "payments" }, { name: "public" }, { name: "files" }, { name: "runners" }, { name: "safety" },
       ],
     },
     transform: jsonSchemaTransform,
@@ -68,6 +72,7 @@ export async function buildApp(deps: HttpDeps) {
     async (v1) => {
       await v1.register(systemRoutes(ctx));
       await v1.register(jobRoutes(ctx));
+      await v1.register(customerRoutes(ctx));
       await v1.register(runnerRoutes(ctx));
       await v1.register(safetyRoutes(ctx));
       v1.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());

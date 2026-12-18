@@ -1,5 +1,10 @@
 import type { AppDeps } from "../deps";
 import { GetMe, RequestOtp, VerifyOtp } from "./auth";
+import { GetPaymentIntent, SimulatePayment, StartCheckout } from "./checkout";
+import { DescribeJobs } from "./describe";
+import { FileComplaint, RateJob } from "./feedback";
+import { AttachJobPhoto, GetFile, UploadFile } from "./files";
+import { CreateTrackingLink, GetPublicTracking, RevokeTrackingLink } from "./tracking";
 import { DispatchPendingJobs, OfferJob } from "./dispatch";
 import {
   AcceptJob,
@@ -25,6 +30,18 @@ export function buildUseCases(deps: AppDeps) {
     getMe: new GetMe(deps),
     getQuote: new GetQuote(),
     requestErrand: new RequestErrand(deps),
+    startCheckout: new StartCheckout(deps),
+    getPaymentIntent: new GetPaymentIntent(deps),
+    simulatePayment: new SimulatePayment(deps),
+    describeJobs: new DescribeJobs(deps),
+    createTrackingLink: new CreateTrackingLink(deps),
+    revokeTrackingLink: new RevokeTrackingLink(deps),
+    getPublicTracking: new GetPublicTracking(deps),
+    rateJob: new RateJob(deps),
+    fileComplaint: new FileComplaint(deps),
+    uploadFile: new UploadFile(deps),
+    getFile: new GetFile(deps),
+    attachJobPhoto: new AttachJobPhoto(deps),
     offerJob: new OfferJob(deps),
     dispatchPendingJobs: new DispatchPendingJobs(deps),
     acceptJob: new AcceptJob(deps),

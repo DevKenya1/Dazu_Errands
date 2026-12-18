@@ -19,6 +19,7 @@
   "dependencies": {
     "@dazu/shared": "*",
     "@fastify/cors": "^11.0.0",
+    "@fastify/multipart": "^10.1.10",
     "@fastify/swagger": "^9.5.1",
     "@fastify/swagger-ui": "^5.0.0",
     "@prisma/client": "^6.19.3",
@@ -35,5 +36,7 @@
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
-  "prisma": { "seed": "tsx prisma/seed.ts" }
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
 }

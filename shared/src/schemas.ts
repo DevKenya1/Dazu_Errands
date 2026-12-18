@@ -120,6 +120,8 @@ export type AddressDto = z.infer<typeof AddressDtoSchema>;
 export const CreateJobBodySchema = z.object({
   errandType: ErrandTypeSchema,
   description: z.string().trim().min(3).max(500),
+  /** What is being carried or bought, e.g. "Laptop in a black bag". Shown to the runner. */
+  contents: z.string().trim().max(300).optional(),
   pickup: AddressInputSchema,
   dropoff: AddressInputSchema,
   /** Value of the goods in KES. KES 10,000 or more means only tier 3 runners are offered the job. */
@@ -127,13 +129,30 @@ export const CreateJobBodySchema = z.object({
 });
 export type CreateJobBody = z.input<typeof CreateJobBodySchema>;
 
+export const PhotoKindSchema = z.enum(["PICKUP", "DROPOFF"]);
+export type PhotoKind = z.infer<typeof PhotoKindSchema>;
+
+export const JobPhotoDtoSchema = z.object({ kind: PhotoKindSchema, fileId: z.string(), createdAt: z.string() });
+export type JobPhotoDto = z.infer<typeof JobPhotoDtoSchema>;
+
+export const RunnerSummarySchema = z.object({ id: z.string(), name: z.string(), tier: z.number().int().min(0).max(3) });
+export type RunnerSummary = z.infer<typeof RunnerSummarySchema>;
+
 export const JobDtoSchema = z.object({
   id: z.string(),
   status: JobStatusSchema,
   errandType: ErrandTypeSchema,
   description: z.string(),
+  contents: z.string().nullable(),
   customerId: z.string(),
+  customerName: z.string(),
   runnerId: z.string().nullable(),
+  /** The runner doing the job (name and verification tier), once accepted. */
+  runner: RunnerSummarySchema.nullable(),
+  /** Photo proof taken by the runner at pickup and drop-off. */
+  photos: z.array(JobPhotoDtoSchema),
+  /** The customer's rating of this job, if given. */
+  rating: z.object({ stars: z.number().int(), comment: z.string().nullable() }).nullable(),
   offeredRunnerId: z.string().nullable(),
   offerExpiresAt: z.string().nullable(),
   pickup: AddressDtoSchema,
@@ -172,6 +191,85 @@ export type ReasonBody = z.input<typeof ReasonBodySchema>;
 export const ResolveDisputeBodySchema = z.object({ outcome: DisputeOutcomeSchema });
 export type ResolveDisputeBody = z.input<typeof ResolveDisputeBodySchema>;
 
+// ---------- Payments (checkout) ----------
+
+export const PaymentStatusSchema = z.enum(["PENDING", "SUCCEEDED", "FAILED"]);
+export const PaymentIntentDtoSchema = z.object({
+  id: z.string(),
+  status: PaymentStatusSchema,
+  amountKes: z.number().int(),
+  /** Set once the payment succeeded and the job was created. */
+  jobId: z.string().nullable(),
+  failureReason: z.string().nullable(),
+  /** True when the server offers the demo panel (approve / decline the mock M-Pesa prompt). */
+  demo: z.boolean(),
+});
+export type PaymentIntentDto = z.infer<typeof PaymentIntentDtoSchema>;
+export const DemoResolveBodySchema = z.object({ outcome: z.enum(["approve", "decline"]) });
+export type DemoResolveBody = z.input<typeof DemoResolveBodySchema>;
+
+// ---------- Sharing, rating, problems ----------
+
+export const ShareLinkDtoSchema = z.object({
+  token: z.string(),
+  /** Path on the website, e.g. /track/abc123. Prefix with the site address to share it. */
+  path: z.string(),
+  expiresAt: z.string(),
+});
+export type ShareLinkDto = z.infer<typeof ShareLinkDtoSchema>;
+
+export const PublicTrackingDtoSchema = z.object({
+  status: JobStatusSchema,
+  errandType: ErrandTypeSchema,
+  customerFirstName: z.string(),
+  pickupLandmark: z.string(),
+  dropoffLandmark: z.string(),
+  pickup: LatLngSchema,
+  dropoff: LatLngSchema,
+  runner: z.object({ firstName: z.string(), tier: z.number().int() }).nullable(),
+  /** Only while the job is active. */
+  runnerLocation: z.object({ lat: z.number(), lng: z.number(), at: z.string() }).nullable(),
+  timeline: z.array(z.object({ status: JobStatusSchema, at: z.string() })),
+  updatedAt: z.string(),
+});
+export type PublicTrackingDto = z.infer<typeof PublicTrackingDtoSchema>;
+
+export const RatingBodySchema = z.object({
+  stars: z.number().int().min(1).max(5),
+  comment: z.string().trim().max(500).optional(),
+});
+export type RatingBody = z.input<typeof RatingBodySchema>;
+
+export const COMPLAINT_CATEGORIES = ["LATE", "DAMAGED_ITEM", "NOT_DELIVERED", "RUDE_OR_UNSAFE", "WRONG_CHARGE", "OTHER"] as const;
+export const ComplaintCategorySchema = z.enum(COMPLAINT_CATEGORIES);
+export const ComplaintBodySchema = z.object({
+  category: ComplaintCategorySchema,
+  description: z.string().trim().min(3).max(1000),
+  /** Also freeze the payment until an admin decides (only possible while the job is under way or just delivered). */
+  holdPayment: z.boolean().default(false),
+});
+export type ComplaintBody = z.input<typeof ComplaintBodySchema>;
+export const ComplaintDtoSchema = z.object({
+  id: z.string(),
+  jobId: z.string(),
+  category: z.string(),
+  description: z.string(),
+  status: z.string(),
+  resolution: z.string().nullable(),
+  filedByName: z.string(),
+  createdAt: z.string(),
+});
+export type ComplaintDto = z.infer<typeof ComplaintDtoSchema>;
+
+// ---------- Uploads (photos and documents) ----------
+
+export const FILE_PURPOSES = ["ID_CHECK", "SELFIE", "POLICE_CLEARANCE", "GUARANTOR_DOC", "PICKUP_PHOTO", "DROPOFF_PHOTO"] as const;
+export const FilePurposeSchema = z.enum(FILE_PURPOSES);
+export type FilePurpose = z.infer<typeof FilePurposeSchema>;
+export const UploadDtoSchema = z.object({ id: z.string(), purpose: FilePurposeSchema, mime: z.string(), sizeBytes: z.number() });
+export type UploadDto = z.infer<typeof UploadDtoSchema>;
+export const AttachPhotoBodySchema = z.object({ kind: PhotoKindSchema, fileId: z.string() });
+export type AttachPhotoBody = z.input<typeof AttachPhotoBodySchema>;
 // ---------- Runners ----------
 
 export const RunnerStatusBodySchema = z.object({ isOnline: z.boolean() });
@@ -191,6 +289,9 @@ export const PanicBodySchema = z.object({
   location: LatLngSchema.optional(),
 });
 export type PanicBody = z.input<typeof PanicBodySchema>;
+/** Generic "this was created" acknowledgement. */
+export const CreatedDtoSchema = z.object({ id: z.string(), status: z.string(), createdAt: z.string() });
+export type CreatedDto = z.infer<typeof CreatedDtoSchema>;
 export const PanicDtoSchema = z.object({ id: z.string(), status: z.string(), createdAt: z.string() });
 export type PanicDto = z.infer<typeof PanicDtoSchema>;
 

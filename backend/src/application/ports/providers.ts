@@ -22,6 +22,19 @@ export interface PaymentProvider {
   refund(providerRef: string, amountKes: number): Promise<PaymentResult>;
 }
 
+/** Lets a demo panel approve or decline a pending payment. Only the mock provider has one. */
+export interface PaymentDemoControl {
+  resolve(providerRef: string, outcome: "approve" | "decline"): Promise<void>;
+}
+
+// ---------- File storage ----------
+
+export interface FileStorage {
+  /** Stores the bytes and returns a path to read them back with. */
+  save(bytes: Buffer, extension: string): Promise<string>;
+  read(path: string): Promise<Buffer>;
+}
+
 // ---------- Messaging ----------
 
 export interface SmsProvider {

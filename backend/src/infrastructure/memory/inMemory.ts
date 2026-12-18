@@ -5,7 +5,7 @@ import type {
   Repositories,
   UnitOfWork,
 } from "../../application/ports/repositories";
-import type { Address, Job, JobEvent, PanicAlert, RunnerProfile, User } from "../../domain/entities";
+import type { Address, Complaint, Job, JobEvent, JobPhoto, PaymentIntent, PanicAlert, Rating, RunnerProfile, StoredFile, TrackingLink, User } from "../../domain/entities";
 import type { JobPatch } from "../../domain/jobStateMachine";
 import type { Posting } from "../../domain/ledger";
 
@@ -24,6 +24,12 @@ export interface MemoryState {
   ledger: Posting[];
   panics: PanicAlert[];
   otps: Map<string, OtpRecord>;
+  intents: Map<string, PaymentIntent>;
+  links: Map<string, TrackingLink>;
+  files: Map<string, StoredFile>;
+  photos: JobPhoto[];
+  ratings: Rating[];
+  complaints: Map<string, Complaint>;
   seq: number;
 }
 
@@ -36,6 +42,12 @@ export const emptyState = (): MemoryState => ({
   ledger: [],
   panics: [],
   otps: new Map(),
+  intents: new Map(),
+  links: new Map(),
+  files: new Map(),
+  photos: [],
+  ratings: [],
+  complaints: new Map(),
   seq: 0,
 });
 
@@ -48,9 +60,79 @@ function reposFor(s: MemoryState): Repositories {
     [...s.jobs.values()].map(hydrate).filter(pred).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
   return {
+    payments: {
+      async create(i) {
+        const intent: PaymentIntent = { ...i, status: "PENDING", jobId: null, failureReason: null, createdAt: new Date() };
+        s.intents.set(i.id, intent);
+        return intent;
+      },
+      async findById(id) { return s.intents.get(id) ?? null; },
+      async transition(id, expected, patch) {
+        const cur = s.intents.get(id);
+        if (!cur || cur.status !== expected) return false;
+        s.intents.set(id, { ...cur, ...patch });
+        return true;
+      },
+    },
+    tracking: {
+      async create(l) {
+        const link: TrackingLink = { ...l, createdAt: new Date(), revokedAt: null };
+        s.links.set(l.token, link);
+        return link;
+      },
+      async findByToken(token) { return s.links.get(token) ?? null; },
+      async findActiveForJob(jobId, now) {
+        return [...s.links.values()].find((l) => l.jobId === jobId && !l.revokedAt && l.expiresAt.getTime() > now.getTime()) ?? null;
+      },
+      async revokeForJob(jobId, at) {
+        for (const [k, l] of s.links) if (l.jobId === jobId && !l.revokedAt) s.links.set(k, { ...l, revokedAt: at });
+      },
+    },
+    files: {
+      async create(f) {
+        const file: StoredFile = { ...f, createdAt: new Date() };
+        s.files.set(f.id, file);
+        return file;
+      },
+      async findById(id) { return s.files.get(id) ?? null; },
+    },
+    photos: {
+      async add(p) {
+        const photo: JobPhoto = { ...p, createdAt: new Date() };
+        s.photos.push(photo);
+        return photo;
+      },
+      async listForJobs(jobIds) { return s.photos.filter((p) => jobIds.includes(p.jobId)); },
+      async findByFileId(fileId) { return s.photos.find((p) => p.fileId === fileId) ?? null; },
+    },
+    ratings: {
+      async create(r) {
+        const rating: Rating = { ...r, createdAt: new Date() };
+        s.ratings.push(rating);
+        return rating;
+      },
+      async findForJobs(jobIds, raterId) { return s.ratings.filter((r) => jobIds.includes(r.jobId) && r.raterId === raterId); },
+    },
+    complaints: {
+      async create(c) {
+        const complaint: Complaint = { ...c, status: "OPEN", resolution: null, createdAt: new Date(), resolvedAt: null };
+        s.complaints.set(c.id, complaint);
+        return complaint;
+      },
+      async findById(id) { return s.complaints.get(id) ?? null; },
+      async list(status) {
+        return [...s.complaints.values()].filter((c) => !status || status.includes(c.status)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      },
+      async resolve(id, patch) {
+        const c = { ...s.complaints.get(id)!, status: patch.status, resolution: patch.resolution, resolvedAt: patch.at };
+        s.complaints.set(id, c);
+        return c;
+      },
+    },
     users: {
       async findById(id) { return s.users.get(id) ?? null; },
       async findByPhone(phone) { return [...s.users.values()].find((u) => u.phone === phone) ?? null; },
+      async findByIds(ids) { return ids.map((id) => s.users.get(id)).filter((u): u is User => !!u); },
       async create(u) {
         const user: User = { ...u, isActive: true };
         s.users.set(u.id, user);
@@ -59,6 +141,7 @@ function reposFor(s: MemoryState): Repositories {
     },
     runners: {
       async getProfile(userId) { return s.profiles.get(userId) ?? null; },
+      async getProfiles(userIds) { return userIds.map((id) => s.profiles.get(id)).filter((p): p is RunnerProfile => !!p); },
       async createProfile(userId) {
         const p: RunnerProfile = { userId, tier: 0, isOnline: false, lastLat: null, lastLng: null, lastLocationAt: null };
         s.profiles.set(userId, p);
@@ -91,7 +174,7 @@ function reposFor(s: MemoryState): Repositories {
       async create(j: NewJob) {
         const now = new Date();
         s.jobs.set(j.id, {
-          id: j.id, customerId: j.customerId, runnerId: null, errandType: j.errandType, description: j.description,
+          id: j.id, customerId: j.customerId, runnerId: null, errandType: j.errandType, description: j.description, contents: j.contents,
           status: "REQUESTED", pickupAddressId: j.pickupAddressId, dropoffAddressId: j.dropoffAddressId,
           distanceKm: j.distanceKm, priceKes: j.priceKes, platformFeeKes: j.platformFeeKes, declaredValueKes: j.declaredValueKes,
           receiverPin: j.receiverPin, pinAttempts: 0, offeredRunnerId: null, offerExpiresAt: null, attemptedRunnerIds: [],

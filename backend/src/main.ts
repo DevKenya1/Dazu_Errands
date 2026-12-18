@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import type { AppDeps } from "./application/deps";
 import { buildUseCases } from "./application/usecases";
+import { LocalDiskFileStorage } from "./infrastructure/adapters/fileStorage";
 import { MockKycProvider, MockPaymentProvider, MockSmsProvider, MockWhatsAppProvider } from "./infrastructure/adapters/mocks";
 import { MpesaPaymentProvider } from "./infrastructure/adapters/mpesa";
 import { loadConfig } from "./infrastructure/config";
@@ -34,7 +35,7 @@ async function main() {
           passkey: config.MPESA_PASSKEY ?? "",
           callbackUrl: config.MPESA_CALLBACK_URL ?? "",
         })
-      : new MockPaymentProvider();
+      : new MockPaymentProvider(config.DEMO_MODE ? "manual" : "auto"); // demo: wait for the demo panel to approve
 
   const deps: AppDeps = {
     settings: { demoMode: config.DEMO_MODE },
@@ -47,6 +48,8 @@ async function main() {
     sms: new MockSmsProvider(true), // prints login codes to this console
     whatsapp: new MockWhatsAppProvider(),
     kyc: new MockKycProvider(),
+    files: new LocalDiskFileStorage(config.UPLOAD_DIR),
+    paymentDemo: payments instanceof MockPaymentProvider ? payments : undefined,
   };
   const useCases = buildUseCases(deps);
 

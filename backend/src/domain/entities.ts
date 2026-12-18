@@ -36,6 +36,7 @@ export interface Job {
   runnerId: string | null;
   errandType: ErrandType;
   description: string;
+  contents: string | null;
   status: JobStatus;
   pickup: Address;
   dropoff: Address;
@@ -52,6 +53,72 @@ export interface Job {
   cancelReason: string | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export type PaymentIntentStatus = "PENDING" | "SUCCEEDED" | "FAILED";
+
+/** A checkout in progress. The job is created only when the payment succeeds. */
+export interface PaymentIntent {
+  id: string;
+  customerId: string;
+  /** The errand requested (validated request body). */
+  payload: unknown;
+  amountKes: number;
+  status: PaymentIntentStatus;
+  providerRef: string | null;
+  jobId: string | null;
+  failureReason: string | null;
+  createdAt: Date;
+}
+
+export interface TrackingLink {
+  token: string;
+  jobId: string;
+  createdAt: Date;
+  expiresAt: Date;
+  revokedAt: Date | null;
+}
+
+export interface StoredFile {
+  id: string;
+  ownerId: string;
+  purpose: string;
+  mime: string;
+  sizeBytes: number;
+  path: string;
+  createdAt: Date;
+}
+
+export interface JobPhoto {
+  id: string;
+  jobId: string;
+  kind: "PICKUP" | "DROPOFF";
+  fileId: string;
+  uploadedById: string;
+  createdAt: Date;
+}
+
+export interface Rating {
+  id: string;
+  jobId: string;
+  raterId: string;
+  rateeId: string;
+  stars: number;
+  comment: string | null;
+  createdAt: Date;
+}
+
+export interface Complaint {
+  id: string;
+  jobId: string;
+  filedById: string;
+  againstId: string | null;
+  category: string;
+  description: string;
+  status: "OPEN" | "INVESTIGATING" | "RESOLVED" | "REJECTED";
+  resolution: string | null;
+  createdAt: Date;
+  resolvedAt: Date | null;
 }
 
 export interface JobEvent {

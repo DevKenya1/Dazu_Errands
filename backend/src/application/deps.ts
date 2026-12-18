@@ -1,8 +1,10 @@
 import type {
   Clock,
   EventBus,
+  FileStorage,
   IdGenerator,
   KycProvider,
+  PaymentDemoControl,
   PaymentProvider,
   SmsProvider,
   TokenService,
@@ -27,4 +29,7 @@ export interface AppDeps {
   sms: SmsProvider;
   whatsapp: WhatsAppProvider;
   kyc: KycProvider;
+  files: FileStorage;
+  /** Present only with the mock payment provider; used by the demo panel when DEMO_MODE is on. */
+  paymentDemo?: PaymentDemoControl;
 }

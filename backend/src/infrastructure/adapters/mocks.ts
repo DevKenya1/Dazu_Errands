@@ -1,6 +1,7 @@
 import type {
   KycProvider,
   KycResult,
+  PaymentDemoControl,
   PaymentProvider,
   PaymentRequest,
   PaymentResult,
@@ -14,15 +15,27 @@ import type {
 let counter = 0;
 const nextId = (prefix: string) => `${prefix}_${++counter}`;
 
-export class MockPaymentProvider implements PaymentProvider {
+/**
+ * Pretend M-Pesa. In "auto" mode every payment succeeds at once. In "manual" mode (used with DEMO_MODE) payments
+ * wait as PENDING, like a real STK push, until the demo panel approves or declines them via resolve().
+ */
+export class MockPaymentProvider implements PaymentProvider, PaymentDemoControl {
   readonly payments = new Map<string, PaymentResult & PaymentRequest>();
   /** Set to make the next payment fail. */
   failNext = false;
 
+  constructor(private readonly mode: "auto" | "manual" = "auto") {}
+
+  async resolve(providerRef: string, outcome: "approve" | "decline") {
+    const p = this.payments.get(providerRef);
+    if (!p) throw new Error(`Unknown payment ${providerRef}`);
+    if (p.status === "PENDING") p.status = outcome === "approve" ? "SUCCEEDED" : "FAILED";
+  }
+
   async requestPayment(req: PaymentRequest): Promise<PaymentResult> {
     const result: PaymentResult = {
       providerRef: nextId("pay"),
-      status: this.failNext ? "FAILED" : "SUCCEEDED",
+      status: this.failNext ? "FAILED" : this.mode === "manual" ? "PENDING" : "SUCCEEDED",
     };
     this.failNext = false;
     this.payments.set(result.providerRef, { ...req, ...result });
@@ -30,14 +43,14 @@ export class MockPaymentProvider implements PaymentProvider {
   }
 
   async getStatus(providerRef: string): Promise<PaymentStatus> {
-    const p = this.payments.get(providerRef);
-    if (!p) throw new Error(`Unknown payment ${providerRef}`);
-    return p.status;
+    // After a server restart the mock forgets payments; treat those as expired rather than crashing.
+    return this.payments.get(providerRef)?.status ?? "FAILED";
   }
 
   async refund(providerRef: string, amountKes: number): Promise<PaymentResult> {
     const p = this.payments.get(providerRef);
-    if (!p || p.status !== "SUCCEEDED") throw new Error(`Payment ${providerRef} cannot be refunded`);
+    if (!p) return { providerRef, status: "REFUNDED" }; // forgotten after a restart: the ledger is the record
+    if (p.status !== "SUCCEEDED") throw new Error(`Payment ${providerRef} cannot be refunded`);
     if (amountKes > p.amountKes) throw new Error("Refund exceeds payment");
     p.status = "REFUNDED";
     return { providerRef, status: "REFUNDED" };
