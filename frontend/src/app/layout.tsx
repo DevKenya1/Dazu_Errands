@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
+import { DemoBanner } from "@/components/DemoBanner";
+import { SessionProvider } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Dazu Errands",
@@ -19,8 +21,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">
-        {children}
+      <body className="min-h-full bg-zinc-50 text-zinc-900">
+        <SessionProvider>
+          <DemoBanner />
+          {children}
+        </SessionProvider>
         <RegisterServiceWorker />
       </body>
     </html>

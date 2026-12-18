@@ -23,6 +23,7 @@
     "openapi": "npm run openapi -w backend"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "concurrently": "^9.0.0",
     "next": "^16.5.3"
   }

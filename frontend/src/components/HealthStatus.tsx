@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { HealthResponse } from "@dazu/shared";
 import { API_URL, api } from "@/lib/api";
+import { formatTime } from "@/lib/format";
 
 type State = { kind: "loading" } | { kind: "ok"; health: HealthResponse } | { kind: "error"; message: string };
 
@@ -42,7 +43,7 @@ export function HealthStatus() {
           <dt className="text-zinc-500">Database</dt>
           <dd>{state.health.database}</dd>
           <dt className="text-zinc-500">Server time</dt>
-          <dd>{new Date(state.health.time).toLocaleTimeString("en-KE")}</dd>
+          <dd>{formatTime(state.health.time)}</dd>
         </dl>
       )}
     </section>

@@ -1,8 +1,9 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fafafa;
+  --foreground: #18181b;
   --brand: #0f766e;
 }
 
@@ -13,15 +14,16 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  /* no pull-to-refresh surprises while dragging maps */
+  overscroll-behavior-y: contain;
+}
+
+/* keep Leaflet's panes below our sticky nav and modals */
+.leaflet-container {
+  z-index: 0;
+  font-family: inherit;
 }
