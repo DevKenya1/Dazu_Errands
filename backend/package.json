@@ -17,7 +17,8 @@
     "postinstall": "prisma generate",
     "build": "node scripts/build.mjs",
     "start:prod": "node dist/main.js",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "db:reseed": "tsx scripts/reset-demo.ts"
   },
   "dependencies": {
     "@dazu/shared": "*",

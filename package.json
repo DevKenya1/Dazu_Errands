@@ -20,7 +20,8 @@
     "db:seed": "npm run db:seed -w backend",
     "db:reset": "npm run db:reset -w backend",
     "smoke": "npm run smoke -w backend",
-    "openapi": "npm run openapi -w backend"
+    "openapi": "npm run openapi -w backend",
+    "e2e": "playwright test -c e2e"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
