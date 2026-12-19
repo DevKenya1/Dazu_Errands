@@ -35,7 +35,7 @@ npm run dev
 Two Docker images (backend, frontend) plus PostgreSQL. Ready-to-paste settings for MKON are in **[docs/mkon.md](docs/mkon.md)**; everything else is in **[docs/deploy.md](docs/deploy.md)**: environment variables, build commands, deploy order, seeding, and how to check HTTPS and PWA install.
 
 ```bash
-docker build -t dazu-backend .                 # root Dockerfile = the backend (same as backend/Dockerfile)
+docker build -t dazu .                         # root Dockerfile: ONE image, APP=backend (default) or APP=frontend
 docker build -f frontend/Dockerfile --build-arg NEXT_PUBLIC_API_URL=https://api.example.com -t dazu-frontend .
 ```
 
